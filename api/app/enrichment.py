@@ -121,6 +121,12 @@ class EnrichmentService:
         return f"Tika fallback · {n} chars"
 
     async def _embed(self, texts: list[str]) -> list[list[float]]:
+        """Embed texts using the configured model service, or return zeros if disabled."""
+        if not self._settings.model_base_url:
+            # Model service disabled; return zero vectors matching text count
+            log.info("Embedding disabled (no model_base_url configured)")
+            return [[0.0] * 384 for _ in texts]  # 384-dim placeholder (nomic-embed-text dimension)
+        
         url = f"{self._settings.model_base_url}/embeddings"
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(

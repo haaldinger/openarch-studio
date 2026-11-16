@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import secrets
 import time
+import asyncio
+from typing import Any
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
@@ -30,6 +32,7 @@ class SessionStore:
     def __init__(self, ttl_seconds: int) -> None:
         self._ttl = ttl_seconds
         self._sessions: dict[str, tuple[Session, float]] = {}
+        self._tasks: dict[str, set[asyncio.Task[Any]]] = {}
 
     def create(self, credentials: Credentials) -> str:
         session_id = secrets.token_urlsafe(32)
@@ -45,7 +48,7 @@ class SessionStore:
             return None
         session, expiry = entry
         if time.monotonic() > expiry:
-            self._sessions.pop(session_id, None)
+            self.delete(session_id)
             return None
         return session
 
@@ -61,6 +64,23 @@ class SessionStore:
     def delete(self, session_id: str | None) -> None:
         if session_id:
             self._sessions.pop(session_id, None)
+            for task in self._tasks.pop(session_id, set()):
+                if not task.done() and not task.get_loop().is_closed():
+                    task.get_loop().call_soon_threadsafe(task.cancel)
+
+    def register_task(self, session_id: str | None, task: asyncio.Task[Any]) -> bool:
+        if session_id is None or self.get_session(session_id) is None:
+            return False
+        self._tasks.setdefault(session_id, set()).add(task)
+        return True
+
+    def unregister_task(self, session_id: str | None, task: asyncio.Task[Any]) -> None:
+        if session_id is not None:
+            tasks = self._tasks.get(session_id)
+            if tasks is not None:
+                tasks.discard(task)
+                if not tasks:
+                    self._tasks.pop(session_id, None)
 
 
 def get_settings_dep(request: Request) -> Settings:

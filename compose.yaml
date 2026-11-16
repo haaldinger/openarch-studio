@@ -1,6 +1,7 @@
-# OpenArch Studio — companion POC stack.
-# Includes the OpenArch base stack and adds Studio API, UI, Docling (Tika fallback), and Ollama.
-# Run from this directory:  docker compose up -d --build
+# OpenArch Studio — companion POC stack WITHOUT Ollama.
+# Includes the OpenArch base stack and adds Studio API, UI, Docling (Tika fallback).
+# Ollama and local LLM services are disabled to avoid IT scrutiny.
+# Run from this directory:  docker compose -f compose.no-ollama.yaml up -d --build
 name: openarch-studio
 
 include:
@@ -13,12 +14,18 @@ services:
   opensearch:
     volumes:
       - opensearch-data:/usr/share/opensearch/data
+    environment:
+      - "OPENSEARCH_JAVA_OPTS=-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:-TieredCompilation"
+      - "bootstrap.memory_lock=false"
+      - "plugins.ml_commons.controller_enabled=false"
+      - "ingest.geoip.cache_size=0"
 
   # Same problem for OpenArch's binary store: without a volume a recreate keeps the
   # Mongo records but loses every file ("Missing blob" on download).
   openarch-app:
     volumes:
       - openarch-data:/deployments/nxserver/data
+    user: "0:0"
 
   studio-api:
     build: ./api
@@ -28,12 +35,16 @@ services:
       STUDIO_EXTRACTOR: ${STUDIO_EXTRACTOR:-docling}
       STUDIO_DOCLING_URL: ${STUDIO_DOCLING_URL:-http://docling:5001}
       STUDIO_DOCLING_TIMEOUT_SECONDS: ${STUDIO_DOCLING_TIMEOUT_SECONDS:-300}
-      STUDIO_MODEL_BASE_URL: ${STUDIO_MODEL_BASE_URL:-http://ollama:11434/v1}
-      STUDIO_EMBEDDING_MODEL: ${STUDIO_EMBEDDING_MODEL:-nomic-embed-text}
-      STUDIO_CHAT_MODEL: ${STUDIO_CHAT_MODEL:-llama3.2:3b}
-      STUDIO_EXTRACT_MODEL: ${STUDIO_EXTRACT_MODEL:-${STUDIO_GRAPH_MODEL:-llama3.2:3b}}
-      STUDIO_RERANKER_URL: ${STUDIO_RERANKER_URL-http://reranker:80}
-      STUDIO_RERANK_MODEL: ${STUDIO_RERANK_MODEL:-BAAI/bge-reranker-base}
+      # MODEL SERVICES DISABLED - Replace with your own OpenAI-compatible endpoint if needed:
+      # STUDIO_MODEL_BASE_URL=https://api.openai.com/v1
+      # For now, model features (chat, extract, embedding) are disabled
+      STUDIO_MODEL_BASE_URL: ${STUDIO_MODEL_BASE_URL:-}
+      STUDIO_EMBEDDING_MODEL: ${STUDIO_EMBEDDING_MODEL:-}
+      STUDIO_CHAT_MODEL: ${STUDIO_CHAT_MODEL:-}
+      STUDIO_EXTRACT_MODEL: ${STUDIO_EXTRACT_MODEL:-}
+      # Reranking is optional; disabled by default without Ollama
+      STUDIO_RERANKER_URL: ${STUDIO_RERANKER_URL-}
+      STUDIO_RERANK_MODEL: ${STUDIO_RERANK_MODEL:-}
       STUDIO_HYBRID_SEARCH: ${STUDIO_HYBRID_SEARCH:-true}
       STUDIO_GRAPH_STORE_PATH: /data/graph.json
     extra_hosts:
@@ -71,28 +82,13 @@ services:
     expose:
       - "5001"
 
-  # Local model runtime (OpenAI-compatible). Pull models once after start:
-  #   docker compose exec ollama ollama pull nomic-embed-text
-  #   docker compose exec ollama ollama pull llama3.2:3b
-  ollama:
-    image: ollama/ollama:latest
-    expose:
-      - "11434"
-    volumes:
-      - ollama-data:/root/.ollama
-
-  # Cross-encoder reranker (text-embeddings-inference); see .env.example for image choice.
-  reranker:
-    image: ${STUDIO_RERANKER_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.9}
-    command: --model-id ${STUDIO_RERANK_MODEL:-BAAI/bge-reranker-base} --max-batch-tokens 4096
-    expose:
-      - "80"
-    volumes:
-      - reranker-models:/data
+  # NOTE: Ollama service removed — no local LLM runtime.
+  # To enable model features, set STUDIO_MODEL_BASE_URL to an external endpoint:
+  #   - OpenAI: https://api.openai.com/v1 (requires API key in X-API-Key header)
+  #   - Ollama elsewhere: http://<host>:11434/v1
+  #   - Other compatible endpoints as needed
 
 volumes:
-  ollama-data:
   studio-data:
   opensearch-data:
   openarch-data:
-  reranker-models:

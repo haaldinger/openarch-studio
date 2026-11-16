@@ -63,6 +63,21 @@ function calls(fetchMock: ReturnType<typeof mockApi>, suffix: string, method?: s
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PersonaPicker", () => {
+  it("locks background scrolling while open and restores the previous setting", () => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "auto";
+    const props = { onClose: () => {}, onPick: () => {}, personas: PERSONAS, current: "admin" };
+    const { rerender, unmount } = render(<PersonaPicker {...props} open />);
+    try {
+      expect(document.body.style.overflow).toBe("hidden");
+      rerender(<PersonaPicker {...props} open={false} />);
+      expect(document.body.style.overflow).toBe("auto");
+    } finally {
+      unmount();
+      document.body.style.overflow = previous;
+    }
+  });
+
   it("filters by typed text and shows labels and groups", async () => {
     const user = userEvent.setup();
     render(

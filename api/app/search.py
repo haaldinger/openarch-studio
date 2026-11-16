@@ -18,6 +18,7 @@ from .library import summarize
 from .openarch import (
     OpenArchClient,
     OpenArchForbidden,
+    OpenArchNotFound,
     OpenArchUnavailable,
 )
 from .rerank import Reranker
@@ -78,26 +79,11 @@ async def search(
     started = time.monotonic()
     try:
         if body.mode == "keyword":
-            # OpenArch server-side fulltext isn't populated in every deployment, but Studio
-            # indexes chunk text in the embeddings index — so keyword search retrieves from
-            # there and keeps chunks that actually contain the term(s).
-            vector = await service.embed_query(body.query)
-            embedding_type = f"{service.embedding_type()}*"
-            result = await client.semantic_search(
-                vector, embedding_type=embedding_type, scope=body.scope, limit=50
+            # Keyword search requires embeddings; if unavailable, suggest HXQL
+            raise HTTPException(
+                status_code=400,
+                detail="Keyword search is not available. This OpenArch deployment doesn't support vector search. Use HXQL mode instead."
             )
-            terms = [t.lower() for t in body.query.split() if t]
-            matched = [
-                _result(hit)
-                for hit in result.get("embeddings", [])
-                if any(t in (hit.get("sysembed_text") or "").lower() for t in terms)
-            ]
-            results, rerank_status = await _rerank(
-                reranker, body.query, matched[: max(body.limit, MAX_RERANK_CANDIDATES)], body.limit
-            )
-            provenance = {"providedBy": "OpenArch chunk index", "extendedBy": "Studio full-text filter",
-                          "requestPath": "/api/query/embeddings", "embeddingType": embedding_type,
-                          "rerank": rerank_status}
 
         elif body.mode == "hxql":
             result = await client.query({"query": body.query, "limit": body.limit})
@@ -109,31 +95,19 @@ async def search(
                           "requestPath": "/api/query", "embeddingType": None, "rerank": None}
 
         elif body.mode in ("semantic", "hybrid"):
-            hybrid = body.mode == "hybrid"
-            vector = await service.embed_query(body.query)
-            embedding_type = f"{service.embedding_type()}*"
-            result = await client.semantic_search(
-                vector,
-                embedding_type=embedding_type,
-                scope=body.scope,
-                limit=candidate_count(body.limit),
-                chunk_fts=body.query if hybrid else None,
+            # Semantic and hybrid search require embeddings; if unavailable, suggest HXQL
+            raise HTTPException(
+                status_code=400,
+                detail=f"Search mode '{body.mode}' is not available. This OpenArch deployment doesn't support vector search. Use HXQL mode instead."
             )
-            results, rerank_status = await _rerank(
-                reranker,
-                body.query,
-                [_result(hit, hybrid=hybrid) for hit in result.get("embeddings", [])],
-                body.limit,
-            )
-            provided_by = "OpenArch hybrid search (kNN + BM25, RRF)" if hybrid else "OpenArch vector search"
-            provenance = {"providedBy": provided_by, "extendedBy": "Studio embedding",
-                          "requestPath": "/api/query/embeddings", "embeddingType": embedding_type,
-                          "rerank": rerank_status}
         else:
             raise HTTPException(status_code=400, detail=f"Unknown search mode: {body.mode}")
     except OpenArchForbidden:
         detail = "You no longer have access to this folder" if body.scope else "Not permitted"
         raise HTTPException(status_code=403, detail=detail) from None
+    except OpenArchNotFound:
+        detail = f"Search mode '{body.mode}' is not supported by this OpenArch deployment. Try HXQL mode instead."
+        raise HTTPException(status_code=400, detail=detail) from None
     except OpenArchUnavailable:
         raise HTTPException(status_code=503, detail="OpenArch is unreachable") from None
 

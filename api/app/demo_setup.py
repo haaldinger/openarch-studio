@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import csv
+import hashlib
+import json
+import re
+import asyncio
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 
@@ -14,8 +19,123 @@ from .demo import DemoUsers
 from .library import SUPPORTED_TYPES, _translate, store_and_enrich
 from .models import Credentials
 from .openarch import ROOT_DOCUMENT_ID, OpenArchClient
+from .graph import DocGraph
+from .baseline import require_extensions
 
 router = APIRouter(prefix="/api/demo")
+
+
+def comicverse_profiles(directory: Path) -> list[dict[str, Any]]:
+    with (directory / "characters.csv").open(newline="") as handle:
+        characters = list(csv.DictReader(handle, skipinitialspace=True))
+    with (directory / "relationships.csv").open(newline="") as handle:
+        relationships = list(csv.DictReader(handle, skipinitialspace=True))
+    types = {"Character": "Person", "Creator": "Person", "Team": "Organization", "Publisher": "Organization", "Universe": "Location"}
+    profiles = []
+    for character in characters:
+        identifier, name = character["id"], character["name"]
+        related = [relation for relation in relationships if relation["sourceId"] == identifier]
+        publisher = next((relation["targetName"] for relation in related if relation["relation"] == "PUBLISHED_BY"), "")
+        collection = "Marvel" if "marvel" in publisher.lower() else "DC" if "dc" in publisher.lower() else "Other"
+        graph = DocGraph(entities={identifier: {"label": name, "type": "Person"}})
+        facts = []
+        for relation in related:
+            target_id, target_name = relation["targetId"], relation["targetName"]
+            if not target_id or not target_name or target_id == "NULL" or target_name == "NULL":
+                continue
+            graph.entities[target_id] = {"label": target_name, "type": types.get(relation["targetType"], "Concept")}
+            graph.relations.append((identifier, target_id, relation["relation"]))
+            facts.append(f"- {name} {relation['relation']} {target_name} ({target_id})")
+        fields = [f"# {name}", f"Collection: {collection}", f"Source record: {identifier}"]
+        for key in ("realName", "deck", "source", "sourceUrl", "method"):
+            value = character.get(key)
+            if value and value != "NULL":
+                fields.append(f"{key}: {value}")
+        text = "\n\n".join(fields) + "\n\n## Relationships\n\n" + "\n".join(facts) + "\n\nDerived from the retained Comicverse Neo4j graph. Original graph is unchanged; source descriptions and artwork retain their original rights.\n"
+        slug = re.sub(r"[^a-zA-Z0-9-]+", "-", name).strip("-")[:60] or "character"
+        suffix = hashlib.sha256(identifier.encode()).hexdigest()[:10]
+        profiles.append({"id": identifier, "collection": collection, "filename": f"{slug}-{suffix}.md", "text": text, "graph": graph})
+    return profiles
+
+
+@router.get("/comicverse/available", dependencies=[Depends(require_extensions)])
+async def comicverse_available(request: Request) -> dict[str, bool]:
+    """Check if Comicverse CSV files are staged and ready."""
+    settings: Settings = request.app.state.settings
+    source = Path(settings.comicverse_dir)
+    available = all((source / filename).is_file() for filename in ("characters.csv", "relationships.csv"))
+    return {"available": available}
+
+
+@router.post("/comicverse", dependencies=[Depends(require_extensions)])
+async def setup_comicverse(
+    request: Request,
+    background: BackgroundTasks,
+    demo: DemoUsers = Depends(require_demo_admin),
+    origin: Credentials = Depends(origin_credentials),
+) -> dict[str, Any]:
+    settings: Settings = request.app.state.settings
+    source = Path(settings.comicverse_dir)
+    if not all((source / filename).is_file() for filename in ("characters.csv", "relationships.csv")):
+        raise HTTPException(503, "Comicverse CSV files not found. Stage characters.csv and relationships.csv in /data/comicverse/ to enable this feature.")
+    profiles = comicverse_profiles(source)
+    if len(profiles) > 200:
+        raise HTTPException(422, "Comicverse export exceeds the demo limit")
+    client = OpenArchClient(settings.openarch_url, origin)
+    service = request.app.state.enrichment
+    manifest_path = source / "manifest.json"
+
+    async def enrich_profile(job, content: bytes, graph: DocGraph) -> None:
+        try:
+            await service.run(job, origin, content=content, mime="text/markdown")
+        finally:
+            request.app.state.graph.store.put(job.doc_id, graph)
+
+    async with request.app.state.comicverse_lock:
+        manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {"folders": {}, "documents": {}}
+        groups = {"Marvel": "finance", "DC": "hr", "Other": "members"}
+        jobs = []
+
+        def enqueue(doc_id: str, profile: dict[str, Any]) -> None:
+            if any(job.doc_id == doc_id and job.state == "running" for job in service.store.list_for(origin.username)):
+                return
+            job = service.store.create(doc_id, profile["filename"], origin.username)
+            task = asyncio.create_task(enrich_profile(job, profile["text"].encode(), profile["graph"]))
+            request.app.state.comicverse_tasks.add(task)
+            task.add_done_callback(request.app.state.comicverse_tasks.discard)
+            jobs.append(job.id)
+
+        for collection in sorted({profile["collection"] for profile in profiles}):
+            manifest["folders"][collection] = await _ensure_folder(
+                client, ROOT_DOCUMENT_ID, f"Comicverse · {collection}", _group_read(demo, groups[collection])
+            )
+        for profile in profiles:
+            doc_id = manifest["documents"].get(profile["id"])
+            if doc_id is not None:
+                try:
+                    document = await client.get_document(doc_id)
+                    request.app.state.graph.store.put(doc_id, profile["graph"])
+                    ready = "SysHasEmbeddings" in document.get("sys_mixinTypes", []) and bool(await client.list_embedding_child_ids(doc_id))
+                    if not ready:
+                        enqueue(doc_id, profile)
+                    continue
+                except Exception as error:
+                    from .openarch import OpenArchNotFound
+
+                    if not isinstance(error, OpenArchNotFound):
+                        raise _translate(error) from error
+            document = await store_and_enrich(
+                client, manifest["folders"][profile["collection"]], profile["filename"],
+                profile["text"].encode(), origin, background, service=None,
+            )
+            doc_id = document["sys_id"]
+            manifest["documents"][profile["id"]] = doc_id
+            request.app.state.graph.store.put(doc_id, profile["graph"])
+            temporary = manifest_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(manifest, indent=2))
+            temporary.replace(manifest_path)
+            enqueue(doc_id, profile)
+        return {"folders": manifest["folders"], "documents": len(manifest["documents"]), "jobs": jobs}
 
 # Department -> group that can read its root-level folder. No shared parent: ACEs are additive down
 # the tree, so a parent grant to `members` would expose every department folder.

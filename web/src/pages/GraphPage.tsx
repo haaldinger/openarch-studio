@@ -87,7 +87,7 @@ export function GraphPage() {
       <PageIntro
         eyebrow="Studio + model · over OpenArch content"
         title="Knowledge graph"
-        lede="Entities and relations the local model extracted from your enriched documents. The graph only shows what you're permitted to read."
+        lede="Entities and relations from extracted document content and imported graphs. Only permitted source documents contribute."
       />
 
       <ScopeBanner />

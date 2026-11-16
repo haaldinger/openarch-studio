@@ -67,13 +67,17 @@ export function SearchPage() {
     try {
       setResponse(await search(mode, query, 10, scope?.id));
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.status === 403
-          ? err.message && err.message !== "Forbidden"
-            ? err.message
-            : "You do not have permission for this query."
-          : "Search failed.",
-      );
+      if (err instanceof ApiError) {
+        if (err.message && err.message !== "Forbidden" && err.message !== "Bad Request") {
+          setError(err.message);
+        } else if (err.status === 403) {
+          setError("You do not have permission for this query.");
+        } else {
+          setError("Search failed.");
+        }
+      } else {
+        setError("Search failed.");
+      }
       setResponse(null);
     } finally {
       setBusy(false);

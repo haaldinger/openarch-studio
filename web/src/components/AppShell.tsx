@@ -1,8 +1,8 @@
 import { NavLink, Link, useNavigate } from "react-router-dom";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { HelpCircle } from "lucide-react";
 import { NAV_ITEMS } from "../nav";
-import { ApiError, actAs, listPersonas, resetDemo, setupDemo } from "../api";
+import { ApiError, actAs, listPersonas, resetDemo, setupDemo, setupComicverse, checkComicverseAvailable } from "../api";
 import { useSession } from "../session";
 import { Modal } from "./Modal";
 import { PersonaPicker, personaName } from "./PersonaPicker";
@@ -35,6 +35,23 @@ export function AppShell({
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [comicverseAvailable, setComicverseAvailable] = useState(false);
+  const [comicverseNotice, setComicverseNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!demoMode) return;
+    checkComicverseAvailable()
+      .then((result) => {
+        setComicverseAvailable(result.available);
+        if (!result.available) {
+          setComicverseNotice("Comicverse CSV files not staged. Contact your admin to enable this feature.");
+        }
+      })
+      .catch(() => {
+        setComicverseAvailable(false);
+        setComicverseNotice("Couldn't check Comicverse availability.");
+      });
+  }, [demoMode]);
 
   const showDemo = demoMode && session.demoAdmin;
   const origin = session.username || username;
@@ -85,6 +102,15 @@ export function AppShell({
       await refresh();
       navigate("/library");
     }, "Couldn't reset the demo.");
+  }
+
+  function handleComicverse() {
+    setDemoMenuOpen(false);
+    return run(async () => {
+      await setupComicverse();
+      await refresh(actingAs ? await actAs(origin) : undefined);
+      navigate("/graph");
+    }, "Couldn't set up Comicverse.");
   }
 
   const originPersona: Persona = {
@@ -167,6 +193,18 @@ export function AppShell({
                     <button type="button" className="link-button" disabled={busy} onClick={handleSetup}>
                       Set up demo
                     </button>
+                    {!baselineMode && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={busy || !comicverseAvailable}
+                        onClick={handleComicverse}
+                        title={comicverseNotice || undefined}
+                      >
+                        Set up Comicverse
+                        {!comicverseAvailable && " (unavailable)"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="link-button"

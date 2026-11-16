@@ -2,6 +2,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+let scrollLocks = 0;
+let previousOverflow = "";
+
 interface ModalProps {
   open: boolean;
   title: string;
@@ -15,6 +18,19 @@ interface ModalProps {
 /** Accessible, themed dialog: overlay, Esc/overlay-click to close, focus on open. */
 export function Modal({ open, title, onClose, children, footer, initialFocusRef }: ModalProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (scrollLocks === 0) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    scrollLocks += 1;
+    return () => {
+      scrollLocks -= 1;
+      if (scrollLocks === 0) document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

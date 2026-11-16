@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perceptive + OnBase | Connector Field Findings</title>
+<style>
+  :root {
+    --ink: #17292c;
+    --muted: #526669;
+    --paper: #fbfcfa;
+    --line: #d7e0dd;
+    --green: #147d70;
+    --green-pale: #e6f2ee;
+    --orange: #bd5b2a;
+    --orange-pale: #f8ece5;
+    --blue: #426c91;
+    --blue-pale: #eaf0f6;
+    --red: #a84138;
+    --red-pale: #f8e9e6;
+    --gold: #a27619;
+    --gold-pale: #f6f0dc;
+  }
+  @page {
+    size: Letter;
+    margin: 0.62in 0.66in 0.62in;
+    background: var(--paper);
+    @top-left {
+      content: "CONNECTOR FIELD NOTES  /  CONTENT LAKE";
+      color: #647779;
+      font: 700 7.5pt "Avenir Next", sans-serif;
+      letter-spacing: 1.1px;
+    }
+    @top-right {
+      content: "PERCEPTIVE  +  ONBASE";
+      color: #647779;
+      font: 700 7.5pt "Avenir Next", sans-serif;
+      letter-spacing: 1.1px;
+    }
+    @bottom-left {
+      content: "EVIDENCE SNAPSHOT  /  29 OCT 2026";
+      color: #647779;
+      font: 700 7pt "Avenir Next", sans-serif;
+      letter-spacing: 0.8px;
+    }
+    @bottom-right {
+      content: counter(page) "  /  5";
+      color: #647779;
+      font: 700 7pt "Avenir Next", sans-serif;
+    }
+  }
+  @page:first {
+    @top-left { content: none; }
+    @top-right { content: none; }
+  }
+  * { box-sizing: border-box; }
+  html { color: var(--ink); background: var(--paper); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 9.5pt/1.43 "Avenir Next", "Helvetica Neue", sans-serif;
+  }
+  .page { break-after: page; position: relative; }
+  .page:last-child { break-after: auto; }
+  .kicker {
+    margin: 0 0 11pt;
+    color: var(--green);
+    font-size: 8pt;
+    font-weight: 800;
+    letter-spacing: 1.35px;
+    text-transform: uppercase;
+  }
+  h1, h2, h3, p { margin-top: 0; }
+  h1 {
+    max-width: 6.7in;
+    margin-bottom: 12pt;
+    font: 700 34pt/1.03 Georgia, serif;
+    letter-spacing: 0;
+  }
+  h2 {
+    margin: 0 0 8pt;
+    font: 700 24pt/1.06 Georgia, serif;
+    letter-spacing: 0;
+  }
+  h3 {
+    margin: 0 0 5pt;
+    font-size: 11pt;
+    line-height: 1.15;
+    font-weight: 800;
+  }
+  p { margin-bottom: 8pt; }
+  .deck {
+    max-width: 6.6in;
+    margin-bottom: 18pt;
+    color: var(--muted);
+    font: 13pt/1.38 Georgia, serif;
+  }
+  .small { color: var(--muted); font-size: 8pt; line-height: 1.4; }
+  .tiny { color: var(--muted); font-size: 7pt; line-height: 1.35; }
+  .rule { height: 1px; margin: 12pt 0; background: var(--line); }
+  .tag {
+    display: inline-block;
+    padding: 3pt 6pt;
+    border-radius: 2pt;
+    color: var(--ink);
+    background: #e9efec;
+    font-size: 7pt;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .tag.live { color: #0e665b; background: var(--green-pale); }
+  .tag.mock { color: #8d421e; background: var(--orange-pale); }
+  .tag.unit { color: #385d7d; background: var(--blue-pale); }
+  .tag.open { color: #805e12; background: var(--gold-pale); }
+  .hero-band {
+    margin: 18pt 0 14pt;
+    padding: 12pt 14pt;
+    color: #f5faf7;
+    background: var(--ink);
+    border-left: 5px solid var(--green);
+  }
+  .hero-band strong { color: #a9e3d3; }
+  .hero-band p { margin: 0; font: 13pt/1.35 Georgia, serif; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9pt;
+    margin: 14pt 0;
+  }
+  .stat {
+    min-height: 79pt;
+    padding: 10pt 11pt 9pt;
+    border-top: 3px solid var(--line);
+    background: #f0f4f1;
+  }
+  .stat.green { border-color: var(--green); }
+  .stat.orange { border-color: var(--orange); }
+  .stat.blue { border-color: var(--blue); }
+  .stat .number {
+    display: block;
+    margin-bottom: 1pt;
+    font: 700 25pt/1.05 Georgia, serif;
+  }
+  .stat .label { display: block; font-size: 8pt; font-weight: 700; }
+  .stat .source { display: block; margin-top: 4pt; color: var(--muted); font-size: 6.8pt; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 17pt; }
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11pt; }
+  .source-block {
+    padding-top: 8pt;
+    border-top: 3px solid var(--green);
+  }
+  .source-block.onbase { border-color: var(--orange); }
+  .source-block p { margin-bottom: 5pt; }
+  .source-label {
+    margin-bottom: 4pt;
+    color: var(--green);
+    font-size: 7.3pt;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .onbase .source-label { color: var(--orange); }
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 5pt;
+    margin: 9pt 0 8pt;
+  }
+  .flow span {
+    flex: 1;
+    padding: 6pt 5pt;
+    text-align: center;
+    background: var(--green-pale);
+    border-bottom: 2px solid var(--green);
+    font-size: 7.3pt;
+    font-weight: 700;
+  }
+  .onbase-flow span { background: var(--orange-pale); border-color: var(--orange); }
+  .arrow { flex: 0 0 auto; align-self: center; color: #7a8b8b; font-weight: 800; }
+  .bar-chart { margin: 8pt 0 10pt; }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 1.18in 1fr 0.52in;
+    align-items: center;
+    gap: 7pt;
+    margin: 6pt 0;
+    font-size: 8pt;
+  }
+  .bar-track { height: 12pt; background: #e7ece9; }
+  .bar { height: 100%; background: var(--green); }
+  .bar.orange { background: var(--orange); }
+  .bar.blue { background: var(--blue); }
+  .bar.red { background: var(--red); }
+  .bar-value { text-align: right; font-weight: 800; }
+  .callout {
+    margin: 10pt 0;
+    padding: 9pt 11pt;
+    background: var(--blue-pale);
+    border-left: 3px solid var(--blue);
+  }
+  .callout.warning { background: var(--gold-pale); border-color: var(--gold); }
+  .callout.alert { background: var(--red-pale); border-color: var(--red); }
+  .callout p:last-child { margin-bottom: 0; }
+  ul { margin: 4pt 0 8pt 15pt; padding: 0; }
+  li { margin: 0 0 3pt; padding-left: 2pt; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8pt 0 10pt;
+    font-size: 7.6pt;
+    line-height: 1.35;
+  }
+  th {
+    padding: 5pt 6pt;
+    text-align: left;
+    color: #fff;
+    background: var(--ink);
+    font-size: 7pt;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  td { padding: 5pt 6pt; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr { break-inside: avoid; }
+  .level { white-space: nowrap; }
+  .meter {
+    display: flex;
+    width: 100%;
+    height: 16pt;
+    margin: 6pt 0;
+    overflow: hidden;
+    background: #e7ece9;
+  }
+  .meter > span { display: block; height: 100%; }
+  .meter .pass { background: var(--green); }
+  .meter .fail { background: var(--orange); }
+  .meter-labels { display: flex; justify-content: space-between; gap: 10pt; font-size: 7pt; }
+  .page-note { margin-top: 10pt; padding-top: 7pt; border-top: 1px solid var(--line); }
+  .source-list { font-size: 7.3pt; line-height: 1.38; }
+  .source-list li { margin-bottom: 4pt; overflow-wrap: anywhere; }
+  .no-break { break-inside: avoid; }
+  .section-number { color: var(--green); font-size: 8pt; font-weight: 800; letter-spacing: 1px; }
+  .subtitle { margin: 0 0 12pt; color: var(--muted); font: 12pt/1.3 Georgia, serif; }
+  .scoreline { display: grid; grid-template-columns: 1fr 1fr; gap: 13pt; margin-top: 8pt; }
+  .scoreline .source-block { min-height: 66pt; }
+  .footnote { color: var(--muted); font-size: 6.8pt; }
+  svg { display: block; width: 100%; height: auto; }
+  @media screen {
+    body { max-width: 8.5in; margin: 20px auto; padding: 0.62in 0.66in; box-shadow: 0 2px 24px #17292c20; }
+    .page { min-height: 9.7in; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="page">
+    <p class="kicker">Field findings / 29 October 2026 / Internal engineering brief</p>
+    <h1>Two repositories.<br>Two security truths.</h1>
+    <p class="deck">What the APIs actually reveal, what the connectors can safely index, and what remains unproven for Hyland Perceptive Content and OnBase.</p>
+    <div class="hero-band">
+      <p><strong>Bottom line.</strong> Perceptive exposes privilege data that can be translated into cautious readers, but the service account cannot see every department. OnBase exposes no reader ACLs at all; its connector can only apply the operator's mapping.</p>
+    </div>
+    <div class="stats">
+      <div class="stat green">
+        <span class="number">117 / 167</span>
+        <span class="label">Perceptive group privilege reads refused</span>
+        <span class="source">Live demo; 70% outside service-account visibility</span>
+      </div>
+      <div class="stat orange">
+        <span class="number">36</span>
+        <span class="label">OnBase Claims documents listed live</span>
+        <span class="source">Dev-server check; first document download was non-empty</span>
+      </div>
+      <div class="stat blue">
+        <span class="number">0 ACL APIs</span>
+        <span class="label">OnBase reader / group / user endpoints found</span>
+        <span class="source">Rights endpoints returned 404 in the API spike</span>
+      </div>
+    </div>
+    <div class="scoreline">
+      <div class="source-block">
+        <div class="source-label">Perceptive / computed readers</div>
+        <p>Reader sets are derived from drawer + document-type privileges. <b>DENIED wins</b>; an unknown privilege does not become a grant.</p>
+      </div>
+      <div class="source-block onbase">
+        <div class="source-label">OnBase / configured readers</div>
+        <p>Reader sets come from an operator-authored type-group or type mapping. The API cannot validate who those groups contain.</p>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <p class="small"><b>How to read this brief:</b> LIVE means observed against a shared demo/dev server; MOCK means connector behaviour exercised against a local test server; CODE means unit/integration test or implementation evidence; OPEN means not verified against real users or a complete search workflow. A demo-server result is not production certification.</p>
+    <p class="tiny">Scope: read-only API research, connector implementation, and validation status through 29 October 2026. No content was modified in either source system during the API spike.</p>
+  </section>
+
+  <section class="page">
+    <p class="section-number">01 / ACCESS CONTRACTS</p>
+    <h2>Where does the ACL come from?</h2>
+    <p class="subtitle">This is the consequential difference. The same Content Lake reader field is backed by different evidence.</p>
+    <div class="two-col">
+      <div class="source-block">
+        <div class="source-label">Perceptive / source-derived</div>
+        <h3>Privileges exist, with a visibility boundary.</h3>
+        <div class="flow"><span>Drawer<br>DOC_VIEW</span><b class="arrow">+</b><span>Document type<br>DOC_VIEW</span><b class="arrow">→</b><span>Resolved<br>readers</span></div>
+        <ul>
+          <li>User settings override group settings.</li>
+          <li>DENIED wins across groups and across drawer/type.</li>
+          <li>UNSET is a soft deny; at least one grant is required.</li>
+          <li>When exceptions exist, the connector emits passing users rather than broad groups.</li>
+        </ul>
+        <p class="small">The privilege endpoints are free of transaction charges. However, the values are department-scoped, not a global permission oracle.</p>
+      </div>
+      <div class="source-block onbase">
+        <div class="source-label">OnBase / operator-derived</div>
+        <h3>No rights surface to query.</h3>
+        <div class="flow onbase-flow"><span>Type group<br>or type</span><b class="arrow">→</b><span>Operator<br>mapping</span><b class="arrow">→</b><span>Resolved<br>readers</span></div>
+        <ul>
+          <li><code>/users</code>, <code>/groups</code>, and rights paths were absent or returned 404.</li>
+          <li>Unmapped groups are skipped; they are never made public by default.</li>
+          <li>Type-level mapping replaces the type-group mapping.</li>
+          <li>Security keywords and per-document rights are not reflected.</li>
+        </ul>
+        <p class="small">A wider-than-OnBase mapping over-grants. A typo fails closed but may silently make content unavailable.</p>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <h3>Perceptive service-account visibility (one demo account)</h3>
+    <div class="bar-chart">
+      <div class="bar-row"><span>Privilege read refused</span><div class="bar-track"><div class="bar orange" style="width:70.1%"></div></div><span class="bar-value">117</span></div>
+      <div class="bar-row"><span>Privilege read available</span><div class="bar-track"><div class="bar green" style="width:29.9%"></div></div><span class="bar-value">50</span></div>
+    </div>
+    <p class="small">117 of 167 group reads returned “not owned by or shared with the current department.” For one Accounts Payable drawer, 13 of 50 groups had DOC_VIEW=GRANTED and 37 were UNSET. These are sample observations, not tenant-wide proportions.</p>
+    <div class="callout warning">
+      <h3>Identity claims are a separate dependency</h3>
+      <p class="small">OnBase group search requires the IdentityService <code>group</code> scope. The demo client rejected that scope with <code>invalid_scope</code>; group claims and name parity remain unverified on a real client. Until enabled, only user/everyone mappings can match.</p>
+    </div>
+  </section>
+
+  <section class="page">
+    <p class="section-number">02 / PERCEPTIVE CONTENT</p>
+    <h2>Privilege-aware, not omniscient.</h2>
+    <p class="subtitle">The connector can compute a conservative reader set. Department scoping, manager bypass, and licensed calls define its operating envelope.</p>
+    <div class="stats">
+      <div class="stat orange"><span class="number">500</span><span class="label">Rows per drawer/view result</span><span class="source">No ordinary page/offset; view hasMore supports splitting</span></div>
+      <div class="stat blue"><span class="number">191 / 32s</span><span class="label">Calls / time for a full membership scan</span><span class="source">23 departments and 167 groups</span></div>
+      <div class="stat green"><span class="number">35</span><span class="label">Charged calls in the six-document fixture check</span><span class="source">Privilege, user, group, and connection reads are free</span></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <h3>Metadata sample / 25 documents</h3>
+        <div class="bar-chart">
+          <div class="bar-row"><span>Name is only an ID</span><div class="bar-track"><div class="bar blue" style="width:72%"></div></div><span class="bar-value">18/25</span></div>
+          <div class="bar-row"><span>Has modified time</span><div class="bar-track"><div class="bar green" style="width:56%"></div></div><span class="bar-value">14/25</span></div>
+        </div>
+        <p class="small">The connector needs fallback names and uses creation time when modification time is absent. Sample page counts ranged from 1 to 10; observed extensions included TIF, PDF, MSG, DOC, TXT, and JPG.</p>
+      </div>
+      <div>
+        <h3>500-row ceiling / split strategy</h3>
+        <svg viewBox="0 0 420 112" role="img" aria-label="A 500-row result is divided into smaller document-id ranges until every part reports no more rows">
+          <rect x="4" y="22" width="84" height="46" rx="2" fill="#f8ece5" stroke="#bd5b2a"/>
+          <text x="46" y="42" text-anchor="middle" font-size="12" font-family="Avenir Next" fill="#17292c">500 rows</text>
+          <text x="46" y="57" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#526669">hasMore=true</text>
+          <path d="M94 45 H131 M131 45 V20 H163 M131 45 V82 H163" fill="none" stroke="#147d70" stroke-width="2"/>
+          <rect x="164" y="2" width="93" height="37" rx="2" fill="#e6f2ee" stroke="#147d70"/>
+          <rect x="164" y="64" width="93" height="37" rx="2" fill="#e6f2ee" stroke="#147d70"/>
+          <text x="210" y="25" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">docId &lt; split</text>
+          <text x="210" y="87" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">docId &gt;= split</text>
+          <path d="M263 20 H301 M263 82 H301" fill="none" stroke="#147d70" stroke-width="2"/>
+          <rect x="302" y="3" width="112" height="35" rx="2" fill="#f0f4f1"/>
+          <rect x="302" y="64" width="112" height="35" rx="2" fill="#f0f4f1"/>
+          <text x="358" y="24" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">repeat until complete</text>
+          <text x="358" y="85" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">repeat until complete</text>
+        </svg>
+        <p class="small">View results expose <code>hasMore</code>; the connector narrows the VSL by document ID. A drawer listing itself does not page.</p>
+      </div>
+    </div>
+    <div class="callout alert">
+      <h3>Do not use the demo account as a permission oracle</h3>
+      <p class="small">Its department-manager rights opened content in all 67 drawers with documents, despite lacking ordinary group grants. Separately, 117/167 groups were outside its privilege visibility. Default behavior skips uncertain content; “ignore unreadable groups” accepts risk. An administrator still needs to set ordinary test-user passwords to compare indexed access with actual source access.</p>
+    </div>
+    <p><span class="tag live">Live fixture check</span> Six API-created documents matched their expected reader sets; 35 charged calls; about 2m49s. The fixture covered grants, denies, type-only grants, and an empty-reader result. It did not prove the same users could open those documents in the source UI.</p>
+  </section>
+
+  <section class="page">
+    <p class="section-number">03 / ONBASE</p>
+    <h2>Discovery works. ACL truth is external.</h2>
+    <p class="subtitle">The API supports document queries and rendition retrieval, but it does not expose who may read each result.</p>
+    <div class="stats">
+      <div class="stat orange"><span class="number">1,376</span><span class="label">Rows returned for maxResults=5,000</span><span class="source">System Documents sample; no truncation flag</span></div>
+      <div class="stat green"><span class="number">36</span><span class="label">Claims docs listed in live connector check</span><span class="source">First document returned non-empty bytes</span></div>
+      <div class="stat blue"><span class="number">15</span><span class="label">Documents in the deterministic mock fixture</span><span class="source">12 share one date; 3 span separate dates</span></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <h3>Silent-cap risk / what is known</h3>
+        <div class="bar-row"><span>Requested maxResults</span><div class="bar-track"><div class="bar blue" style="width:100%"></div></div><span class="bar-value">5,000</span></div>
+        <div class="bar-row"><span>Returned in sample</span><div class="bar-track"><div class="bar orange" style="width:27.5%"></div></div><span class="bar-value">1,376</span></div>
+        <p class="small">The server honored the requested maximum for this result set, but returned no “truncated” signal. This does <b>not</b> establish the server's hard limit.</p>
+        <div class="callout warning"><p class="small"><b>Connector safeguard:</b> query date windows with page-size + 1 and split busy ranges. For one date, request 10,001; if more than 10,000 return, fail that type/date closed. 10,000 is the connector's ceiling, not a confirmed OnBase cap.</p></div>
+      </div>
+      <div>
+        <h3>API surface / sampled failures</h3>
+        <div class="bar-row"><span>Type groups refused</span><div class="bar-track"><div class="bar red" style="width:100%"></div></div><span class="bar-value">3</span></div>
+        <div class="bar-row"><span>Rights/user/group APIs found</span><div class="bar-track"><div class="bar" style="width:0%"></div></div><span class="bar-value">0</span></div>
+        <p class="small">Three type-group queries returned HTTP 400 “Failed to add DocumentTypeGroup” for the demo account. User, group, and rights paths returned 404. The connector warns and skips groups it cannot query.</p>
+        <p class="small">Content comes from the latest revision's default rendition endpoint; attempted generic content/file paths returned 404. `storedDate` is the fallback when the rendition has no creation time.</p>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <h3>What still needs a real administrator</h3>
+    <div class="three-col">
+      <div><span class="tag open">Identity</span><p class="small">Enable `group` scope, sign in as real test users, decode tokens, and compare `username` / `group` values byte-for-byte with the mapping.</p></div>
+      <div><span class="tag open">Permissions</span><p class="small">The API cannot create users, groups, or rights. Validate the mapping with an OnBase administrator; it is not native-ACL discovery.</p></div>
+      <div><span class="tag open">Freshness</span><p class="small">Keyword-only edits may not create a revision. They may wait for a new revision or full resync to reach the index.</p></div>
+    </div>
+    <p class="page-note small"><span class="tag mock">Mock</span> Tests exercise pagination/splitting, token scope refusal, reader mapping, masked keywords, and the 10,000 safeguard. They prove connector logic against the mock contract, not undocumented limits or native rights behavior on a production server.</p>
+  </section>
+
+  <section class="page">
+    <p class="section-number">04 / VALIDATION + DECISIONS</p>
+    <h2>What is proven, and what is not.</h2>
+    <p class="subtitle">Implementation checks are green. Full user-facing search e2e remains a separate gate.</p>
+    <table>
+      <thead><tr><th>Evidence</th><th>Perceptive</th><th>OnBase</th><th>What it proves</th></tr></thead>
+      <tbody>
+        <tr><td class="level"><span class="tag live">Live API</span></td><td>Privileges, group visibility, view cap, metadata sampled</td><td>36 docs listed; non-empty first content download</td><td>Observed endpoint shape and selected read paths on shared demo servers</td></tr>
+        <tr><td class="level"><span class="tag live">Live fixture</span></td><td>6 fixture docs matched expected readers; 35 charged calls</td><td>Listing/download only; no reader assertions</td><td>Perceptive rule computation against the API fixture; not source-UI authorization parity</td></tr>
+        <tr><td class="level"><span class="tag unit">Unit / mock</span></td><td>128 plugin tests pass</td><td>132 plugin tests pass</td><td>Connector logic under modeled responses and edge cases</td></tr>
+        <tr><td class="level"><span class="tag unit">RAG service</span></td><td colspan="2">Full rag-service regression passed on rerun</td><td>Caller auth / group resolver integration in the service; an earlier run had one unrelated extractor assertion fail, then the full rerun passed</td></tr>
+        <tr><td class="level"><span class="tag open">Docker e2e</span></td><td>Not run</td><td>Not run to assertions</td><td>Mock-to-index-to-authenticated-search remains unverified for both connectors</td></tr>
+        <tr><td class="level"><span class="tag open">Source ACL parity</span></td><td>Ordinary test-user passwords still need admin setup</td><td>ACL endpoints do not exist; mapping needs admin validation</td><td>Neither connector is production-certified against real users' source access</td></tr>
+      </tbody>
+    </table>
+    <div class="callout alert">
+      <h3>Why the full e2e is still pending</h3>
+      <p class="small">The deployment harness is implemented and statically checked. The attempted local base-stack start failed while Docker Desktop extracted an image layer to a read-only overlay; macOS reported only 117 MB free. No test assertions ran. Free host storage and a successful base-stack start are prerequisites, not connector pass criteria.</p>
+    </div>
+    <h3>Operational rules before a pilot</h3>
+    <div class="two-col">
+      <ul>
+        <li>Enable connector reconciliation, but understand its scope: only currently discovered roots and the current source ID are eligible.</li>
+        <li>Manually purge indexed docs when removing a root/mapping or changing the source ID.</li>
+        <li>Budget Perceptive transaction charges: document, page, and file calls are charged; privilege/user/group reads are free.</li>
+      </ul>
+      <ul>
+        <li>Keep the OnBase mapping narrow; group names cannot be checked by the connector.</li>
+        <li>Probe the real OnBase query limit; a lower silent server cap could still truncate.</li>
+        <li>Do not call either connector stable until the full e2e and administrator-led identity/permission checks pass.</li>
+      </ul>
+    </div>
+    <div class="rule"></div>
+    <h3>Evidence sources</h3>
+    <ol class="source-list">
+      <li><b>API spike:</b> `docs/research/2026-10-28-perceptive-onbase-connectors.md` (Perceptive Content 7.13 Integration Server; OnBase API Server demo; read-only calls, 28 Oct 2026).</li>
+      <li><b>Connector behavior and operator limits:</b> `plugins/perceptive-connector/README.md`; `plugins/onbase-connector/README.md`; `docs/security-model.md`; `docs/configuration.md`.</li>
+      <li><b>Validation records:</b> local connector SDD progress ledgers and reports; plugin `verify`, rag-service regression, and opt-in live listing/reader tests through 29 Oct 2026.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

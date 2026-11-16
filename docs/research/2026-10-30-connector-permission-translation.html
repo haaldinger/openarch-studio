@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Connectors Carry Source Permissions into Search</title>
+<style>
+  :root {
+    --ink: #17292c;
+    --muted: #526669;
+    --paper: #fbfcfa;
+    --line: #d7e0dd;
+    --green: #147d70;
+    --green-pale: #e6f2ee;
+    --orange: #bd5b2a;
+    --orange-pale: #f8ece5;
+    --blue: #426c91;
+    --blue-pale: #eaf0f6;
+    --red: #a84138;
+    --red-pale: #f8e9e6;
+    --gold: #a27619;
+    --gold-pale: #f6f0dc;
+  }
+  @page {
+    size: Letter;
+    margin: 0.62in 0.66in 0.62in;
+    background: var(--paper);
+    @top-left { content: "PRODUCT + ENGINEERING BRIEF"; color: #647779; font: 700 7.5pt "Avenir Next", sans-serif; letter-spacing: 1px; }
+    @top-right { content: "CONNECTOR SECURITY MODEL"; color: #647779; font: 700 7.5pt "Avenir Next", sans-serif; letter-spacing: 1px; }
+    @bottom-left { content: "PERCEPTIVE + ONBASE  /  30 OCT 2026"; color: #647779; font: 700 7pt "Avenir Next", sans-serif; letter-spacing: .7px; }
+    @bottom-right { content: counter(page) "  /  2"; color: #647779; font: 700 7pt "Avenir Next", sans-serif; }
+  }
+  @page:first { @top-left { content: none; } @top-right { content: none; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 9.5pt/1.42 "Avenir Next", "Helvetica Neue", sans-serif; }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  .kicker { margin: 0 0 10pt; color: var(--green); font-size: 8pt; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
+  h1 { margin: 0 0 10pt; font: 700 31pt/1.04 Georgia, serif; }
+  h2 { margin: 0 0 6pt; font: 700 23pt/1.08 Georgia, serif; }
+  h3 { margin: 0 0 5pt; font-size: 10.5pt; line-height: 1.18; font-weight: 800; }
+  p { margin: 0 0 7pt; }
+  .deck { max-width: 6.7in; margin-bottom: 15pt; color: var(--muted); font: 12.5pt/1.35 Georgia, serif; }
+  .small { color: var(--muted); font-size: 8pt; line-height: 1.4; }
+  .tiny { color: var(--muted); font-size: 6.8pt; line-height: 1.35; }
+  .section { margin-bottom: 12pt; }
+  .rule { height: 1px; margin: 12pt 0; background: var(--line); }
+  .tag { display: inline-block; padding: 3pt 6pt; border-radius: 2pt; font-size: 6.8pt; line-height: 1.1; font-weight: 800; letter-spacing: .45px; text-transform: uppercase; background: #e9efec; }
+  .tag.green { color: #0e665b; background: var(--green-pale); }
+  .tag.orange { color: #8d421e; background: var(--orange-pale); }
+  .tag.blue { color: #385d7d; background: var(--blue-pale); }
+  .tag.gold { color: #805e12; background: var(--gold-pale); }
+  .thesis { margin: 14pt 0 13pt; padding: 11pt 13pt; color: #f5faf7; background: var(--ink); border-left: 5px solid var(--green); font: 13pt/1.35 Georgia, serif; }
+  .thesis strong { color: #a9e3d3; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; margin: 10pt 0 12pt; }
+  .step { padding: 9pt 10pt; border-top: 3px solid var(--green); background: #f0f4f1; }
+  .step:nth-child(2) { border-color: var(--blue); }
+  .step:nth-child(3) { border-color: var(--orange); }
+  .step-no { display: block; margin-bottom: 3pt; color: var(--muted); font-size: 7pt; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
+  .step p { margin: 4pt 0 0; font-size: 8pt; }
+  .diagram { margin: 11pt 0 10pt; padding: 9pt 10pt 7pt; background: #f2f5f2; border: 1px solid var(--line); }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram-caption { margin: 5pt 0 0; color: var(--muted); font-size: 7pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 13pt; }
+  .source { padding-top: 7pt; border-top: 3px solid var(--green); }
+  .source.onbase { border-color: var(--orange); }
+  .source-name { margin-bottom: 4pt; color: var(--green); font-size: 7.5pt; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+  .source.onbase .source-name { color: var(--orange); }
+  .code-example { margin: 6pt 0; padding: 7pt 8pt; color: var(--ink); background: #f2f5f2; font: 8pt/1.45 "Avenir Next", sans-serif; border-left: 3px solid var(--green); }
+  .source.onbase .code-example { border-color: var(--orange); }
+  .no-live { display: flex; gap: 8pt; align-items: flex-start; margin: 11pt 0; padding: 8pt 10pt; background: var(--gold-pale); border-left: 3px solid var(--gold); }
+  .no-live b { flex: 0 0 1.1in; font-size: 8pt; }
+  .no-live span { color: #5f573d; font-size: 8pt; }
+  table { width: 100%; border-collapse: collapse; margin: 7pt 0 9pt; font-size: 7.5pt; line-height: 1.32; }
+  th { padding: 5pt 6pt; text-align: left; color: #fff; background: var(--ink); font-size: 6.8pt; letter-spacing: .35px; text-transform: uppercase; }
+  td { padding: 5pt 6pt; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr { break-inside: avoid; }
+  .metric-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7pt; margin: 8pt 0; }
+  .metric { padding: 7pt 8pt; background: #f0f4f1; border-top: 2px solid var(--blue); }
+  .metric strong { display: block; font: 700 17pt/1.08 Georgia, serif; }
+  .metric span { display: block; margin-top: 3pt; color: var(--muted); font-size: 7pt; line-height: 1.3; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 13pt; }
+  .list { margin: 4pt 0 0 13pt; padding: 0; font-size: 8pt; }
+  .list li { margin-bottom: 4pt; padding-left: 2pt; }
+  .source-note { margin-top: 9pt; padding-top: 6pt; border-top: 1px solid var(--line); }
+  @media screen { body { max-width: 8.5in; margin: 18px auto; padding: .62in .66in; box-shadow: 0 2px 24px #17292c20; } .page { min-height: 9.7in; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="page">
+    <p class="kicker">A plain-language guide to connector security</p>
+    <h1>Who gets to see<br>the copied document?</h1>
+    <p class="deck">Connectors move content into Content Lake. They also translate who may read it. Perceptive and OnBase provide very different inputs for that second job.</p>
+    <div class="thesis"><strong>The key idea:</strong> readers are attached when content is indexed. Search checks those stored readers against the caller's identity. It does not ask Perceptive or OnBase for permission again on every query.</div>
+
+    <div class="steps">
+      <div class="step"><span class="step-no">01 / Ingest</span><h3>Fetch source content</h3><p>The connector walks source containers, gets documents and metadata, then builds a Content Lake node.</p></div>
+      <div class="step"><span class="step-no">02 / Translate</span><h3>Attach readers</h3><p>It adds the principal names allowed to see the indexed copy. This is a permission snapshot, not a live source check.</p></div>
+      <div class="step"><span class="step-no">03 / Search</span><h3>Match caller identity</h3><p>rag-service supplies the caller's username and groups. Content Lake returns documents whose stored readers match.</p></div>
+    </div>
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 235" role="img" aria-label="Source document and permission inputs flow through connectors into an index; caller identity is matched against stored readers at search time">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#617779"/></marker>
+        </defs>
+        <rect x="12" y="18" width="155" height="72" rx="3" fill="#e6f2ee" stroke="#147d70" stroke-width="2"/>
+        <text x="24" y="39" font-size="13" font-weight="700" font-family="Avenir Next" fill="#147d70">PERCEPTIVE</text>
+        <text x="24" y="58" font-size="10" font-family="Avenir Next" fill="#17292c">Documents + visible</text>
+        <text x="24" y="73" font-size="10" font-family="Avenir Next" fill="#17292c">drawer/type privileges</text>
+        <rect x="12" y="111" width="155" height="72" rx="3" fill="#f8ece5" stroke="#bd5b2a" stroke-width="2"/>
+        <text x="24" y="132" font-size="13" font-weight="700" font-family="Avenir Next" fill="#bd5b2a">ONBASE</text>
+        <text x="24" y="151" font-size="10" font-family="Avenir Next" fill="#17292c">Documents; no reader</text>
+        <text x="24" y="166" font-size="10" font-family="Avenir Next" fill="#17292c">ACL API found</text>
+        <rect x="212" y="50" width="152" height="104" rx="3" fill="#fff" stroke="#17292c" stroke-width="2"/>
+        <text x="288" y="79" text-anchor="middle" font-size="12" font-weight="700" font-family="Avenir Next" fill="#17292c">CONNECTOR</text>
+        <text x="288" y="99" text-anchor="middle" font-size="10" font-family="Avenir Next" fill="#526669">fetch + transform</text>
+        <text x="288" y="116" text-anchor="middle" font-size="10" font-family="Avenir Next" fill="#526669">assign readPrincipals</text>
+        <path d="M167 54H210" fill="none" stroke="#617779" stroke-width="2" marker-end="url(#arrow)"/>
+        <path d="M167 147H210" fill="none" stroke="#617779" stroke-width="2" marker-end="url(#arrow)"/>
+        <rect x="212" y="180" width="152" height="34" rx="3" fill="#f6f0dc" stroke="#a27619"/>
+        <text x="288" y="201" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">OnBase operator mapping</text>
+        <path d="M288 179V157" fill="none" stroke="#a27619" stroke-width="2" marker-end="url(#arrow)"/>
+        <rect x="408" y="59" width="133" height="84" rx="3" fill="#eaf0f6" stroke="#426c91" stroke-width="2"/>
+        <text x="474" y="84" text-anchor="middle" font-size="12" font-weight="700" font-family="Avenir Next" fill="#426c91">INDEX</text>
+        <text x="474" y="103" text-anchor="middle" font-size="10" font-family="Avenir Next" fill="#17292c">document content</text>
+        <text x="474" y="119" text-anchor="middle" font-size="10" font-family="Avenir Next" fill="#17292c">+ reader snapshot</text>
+        <path d="M364 102H406" fill="none" stroke="#617779" stroke-width="2" marker-end="url(#arrow)"/>
+        <rect x="591" y="18" width="117" height="72" rx="3" fill="#f2f5f2" stroke="#147d70" stroke-width="2"/>
+        <text x="649" y="40" text-anchor="middle" font-size="11" font-weight="700" font-family="Avenir Next" fill="#147d70">CALLER</text>
+        <text x="649" y="59" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">username + groups</text>
+        <text x="649" y="74" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#17292c">from rag-service</text>
+        <rect x="591" y="111" width="117" height="72" rx="3" fill="#17292c"/>
+        <text x="649" y="135" text-anchor="middle" font-size="11" font-weight="700" font-family="Avenir Next" fill="#a9e3d3">SEARCH FILTER</text>
+        <text x="649" y="154" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#f5faf7">match caller to</text>
+        <text x="649" y="169" text-anchor="middle" font-size="9" font-family="Avenir Next" fill="#f5faf7">stored readers</text>
+        <path d="M541 102H567V147H589" fill="none" stroke="#617779" stroke-width="2" marker-end="url(#arrow)"/>
+        <path d="M649 91V109" fill="none" stroke="#617779" stroke-width="2" marker-end="url(#arrow)"/>
+        <text x="474" y="167" text-anchor="middle" font-size="9" font-weight="700" font-family="Avenir Next" fill="#a84138">No source permission call here</text>
+      </svg>
+      <p class="diagram-caption">The connector writes the reader snapshot during ingestion. At query time the index and caller principals are compared; the source system is not re-checked.</p>
+    </div>
+
+    <div class="no-live"><b>Not a live proxy</b><span>Content Lake search is not an OnBase or Perceptive session. It can only enforce the reader list that was indexed, so changes in source permissions need a resync to affect that list.</span></div>
+  </section>
+
+  <section class="page">
+    <p class="kicker">The implementation difference / decisions to make</p>
+    <h2>Same output field.<br>Different trust model.</h2>
+    <p class="deck">Both connectors emit <code>readPrincipals</code>. One computes it from partial source evidence; the other receives it from an operator.</p>
+
+    <div class="two">
+      <div class="source">
+        <div class="source-name">Perceptive / computed</div>
+        <h3>The source provides some of the answer.</h3>
+        <p class="small">Connector reads DOC_VIEW at the drawer and document-type level. User grants override group values; DENIED wins; UNSET is not a grant. When exceptions exist, it emits the users that pass rather than a broad group.</p>
+        <div class="code-example">drawer / Group A: GRANTED<br>document type: UNSET<br>user cltest-c: DENIED<br><b>indexed reader: cltest-a</b></div>
+        <p class="small"><b>Boundary:</b> the service account saw 117 of 167 group privilege reads refused by department scope. Default behavior is to skip uncertain content, not guess.</p>
+      </div>
+      <div class="source onbase">
+        <div class="source-name">OnBase / configured</div>
+        <h3>The operator supplies the answer.</h3>
+        <p class="small">Connector reads the document, then applies the most specific configured mapping. The API exposed no user, group, or document-rights endpoints in the spike.</p>
+        <div class="code-example">CL Test Open =<br>group:CL Test A | group:CL Test B<br><b>indexed readers: GROUP_CL Test A,<br>GROUP_CL Test B</b></div>
+        <p class="small"><b>Boundary:</b> the connector cannot detect an OnBase security keyword or verify that the mapped groups can open every document.</p>
+      </div>
+    </div>
+
+    <div class="metric-strip">
+      <div class="metric"><strong>6 / 6</strong><span>Perceptive fixture reader sets matched expected results; 35 charged calls.</span></div>
+      <div class="metric"><strong>36</strong><span>OnBase Claims documents listed live; first content download was non-empty.</span></div>
+      <div class="metric"><strong>0 / 2</strong><span>Full mock-to-index-to-authenticated-search e2es completed. Both remain open.</span></div>
+    </div>
+
+    <div class="rule"></div>
+    <div class="columns">
+      <div>
+        <span class="tag blue">Product decisions</span>
+        <ul class="list">
+          <li>Is operator-maintained group mapping an acceptable OnBase product contract, or is native permission parity required?</li>
+          <li>How should operators see skipped or uncertain content, mapping drift, and the need for manual cleanup?</li>
+          <li>Which permission changes are expected to take effect only after a resync?</li>
+        </ul>
+      </div>
+      <div>
+        <span class="tag green">Engineering gates</span>
+        <ul class="list">
+          <li>Run both mock e2es through ingestion and authenticated search.</li>
+          <li>Validate with ordinary Perceptive test users and compare to source access.</li>
+          <li>For OnBase, enable group scope and compare real token claims with mapped names.</li>
+          <li>Document query/transaction limits and stale-index cleanup behavior.</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="source-note tiny"><b>Evidence, as of 30 Oct 2026:</b> live API spike and connector test records; see <code>2026-10-28-perceptive-onbase-connectors.md</code> and the companion <code>2026-10-29-perceptive-onbase-findings.pdf</code>. The live checks establish listing/reader behavior on demo fixtures, not production security parity. Docker e2e is still pending; the last stack attempt failed during image extraction with 117 MB free on the host.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -10,6 +10,7 @@ import { DocumentPage } from "./pages/DocumentPage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { CapabilityPage } from "./pages/CapabilityPage";
 import { HelpPage } from "./pages/HelpPage";
+import { AgentsPage } from "./pages/AgentsPage";
 import { getSession, getConfig, setConfig, logout } from "./api";
 import { ScopeProvider } from "./scope";
 import { SessionProvider } from "./session";
@@ -103,6 +104,7 @@ export function App() {
             />
             <Route path="/capabilities" element={<CapabilityPage />} />
             <Route path="/help" element={<HelpPage />} />
+            <Route path="/agents" element={baselineMode ? <Navigate to="/library" replace /> : <AgentsPage />} />
             <Route path="*" element={<Navigate to="/library" replace />} />
           </Routes>
         </AppShell>

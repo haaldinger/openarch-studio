@@ -90,8 +90,16 @@ export function listPersonas(): Promise<Persona[]> {
   return request<Persona[]>("/api/demo/personas");
 }
 
+export function checkComicverseAvailable(): Promise<{ available: boolean }> {
+  return apiFetch("/api/demo/comicverse/available", { method: "GET" });
+}
+
 export function setupDemo(): Promise<{ folders: Record<string, string>; jobs: string[] }> {
   return request("/api/demo/setup", { method: "POST" });
+}
+
+export function setupComicverse(): Promise<{ folders: Record<string, string>; documents: number; jobs: string[] }> {
+  return request("/api/demo/comicverse", { method: "POST" });
 }
 
 export function resetDemo(): Promise<void> {
@@ -101,6 +109,61 @@ export function resetDemo(): Promise<void> {
 /** Authenticated JSON fetch for feature endpoints; 401 surfaces as ApiError(401). */
 export function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return request<T>(path, init);
+}
+
+export interface MCPProperty {
+  type: string;
+  default?: string | number | boolean;
+  minimum?: number;
+  maximum?: number;
+  description?: string;
+}
+
+export interface MCPTool {
+  name: string;
+  description?: string;
+  enabled: boolean;
+  schema: { properties: Record<string, MCPProperty>; required?: string[] } | null;
+}
+
+export interface MCPConnection {
+  status: string;
+  caller: string;
+  server: string;
+  version: string;
+  transport: string;
+  tools: MCPTool[];
+}
+
+export interface MCPResult {
+  caller: string;
+  tool: string;
+  arguments: Record<string, unknown>;
+  outcome: string;
+  data: unknown;
+  text: string;
+  documentIds: string[];
+  durationMs: number;
+  truncated: boolean;
+}
+
+export interface MCPComparison {
+  results: MCPResult[];
+  complete: boolean;
+  onlyLeft: string[];
+  onlyRight: string[];
+  both: string[];
+}
+
+export function checkMCPConnection(signal?: AbortSignal): Promise<MCPConnection> {
+  return apiFetch("/api/mcp/connection", { method: "POST", signal });
+}
+
+export function runMCPTool(tool: string, args: Record<string, unknown>, signal?: AbortSignal, personas?: string[]): Promise<MCPResult | MCPComparison> {
+  return apiFetch(personas ? "/api/mcp/compare" : "/api/mcp/run", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tool, arguments: args, ...(personas ? { personas } : {}) }),
+  });
 }
 
 export function listDocuments(parentId?: string): Promise<DocumentList> {

@@ -26,6 +26,7 @@ from .chat import router as chat_router
 from .capabilities import router as capabilities_router
 from .graphapi import router as graph_router
 from .warmup import warm_up
+from .mcp import MCPService, router as mcp_router
 
 
 @asynccontextmanager
@@ -40,6 +41,11 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if app.state.warmup_task is not None:
             app.state.warmup_task.cancel()
+        tasks = tuple(app.state.comicverse_tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -49,10 +55,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Runtime-mutable so the switch can flip live via PUT /api/config (no restart).
     app.state.baseline_mode = settings.baseline_mode
     app.state.sessions = SessionStore(settings.session_ttl_seconds)
+    app.state.mcp = MCPService(settings)
+    app.state.comicverse_lock = asyncio.Lock()
+    app.state.comicverse_tasks = set()
     app.state.demo = load_demo_users(settings.demo_users_file) if settings.demo_mode else None
     app.state.graph = GraphService(settings)
+    # Only enable field classification if model service is configured
+    fields_service = FieldsService(settings) if settings.model_base_url else None
     app.state.enrichment = EnrichmentService(
-        settings, graph=app.state.graph, fields=FieldsService(settings)
+        settings, graph=app.state.graph, fields=fields_service
     )
     app.state.reranker = Reranker(settings)
     app.include_router(router)
@@ -66,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router, dependencies=extension_only)
     app.include_router(chat_router, dependencies=extension_only)
     app.include_router(graph_router, dependencies=extension_only)
+    app.include_router(mcp_router, dependencies=extension_only)
     return app
 
 

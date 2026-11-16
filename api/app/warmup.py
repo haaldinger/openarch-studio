@@ -12,6 +12,9 @@ log = logging.getLogger(__name__)
 
 
 async def warm_up(settings: Settings) -> None:
+    if not settings.model_base_url:
+        log.info("model services disabled; skipping warm-up")
+        return
     url = f"{settings.model_base_url}/chat/completions"
     for model in dict.fromkeys((settings.extract_model, settings.chat_model)):
         payload = {

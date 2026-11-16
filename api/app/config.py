@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # File path for persisting the extracted knowledge graph across restarts.
     # Empty = in-memory only (used by tests); the stack sets a volume-backed path.
     graph_store_path: str = ""
+    mcp_command: str = "openarch"
     # Session lifetime for the in-memory credential store.
     session_ttl_seconds: int = 3600
     # Baseline mode: disable every Studio extension and present only native
@@ -59,6 +60,7 @@ class Settings(BaseSettings):
     demo_users_file: str = ""
     # Sample documents uploaded by the demo setup (one subfolder per demo folder).
     demo_samples_dir: str = ""
+    comicverse_dir: str = "/data/comicverse"
 
 
 @lru_cache

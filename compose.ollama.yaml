@@ -1,0 +1,24 @@
+# Opt-in local models overlay: re-adds Ollama for embeddings, chat, classification and graph.
+# Use:  docker compose -f compose.yaml -f compose.demo.yaml -f compose.ollama.yaml up -d --build
+# One-time: docker compose -f compose.yaml -f compose.ollama.yaml exec ollama ollama pull nomic-embed-text
+#           docker compose -f compose.yaml -f compose.ollama.yaml exec ollama ollama pull llama3.2:3b
+services:
+  studio-api:
+    environment:
+      STUDIO_MODEL_BASE_URL: http://ollama:11434/v1
+      STUDIO_EMBEDDING_MODEL: nomic-embed-text
+      STUDIO_CHAT_MODEL: llama3.2:3b
+      STUDIO_EXTRACT_MODEL: llama3.2:3b
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    expose:
+      - "11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  ollama-models:
+    external: true

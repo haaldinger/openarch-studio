@@ -69,6 +69,7 @@ async def _rerank(
 @router.post("/search")
 async def search(
     body: SearchRequest,
+    request: Request,
     client: OpenArchClient = Depends(get_openarch_client),
     service: EnrichmentService = Depends(get_enrichment),
     reranker: Reranker = Depends(get_reranker),
@@ -76,14 +77,35 @@ async def search(
     if not body.query.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query is required")
 
+    if body.mode in ("keyword", "semantic", "hybrid") and not request.app.state.settings.model_base_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Search mode '{body.mode}' needs an embedding model, and none is configured. Use HXQL mode instead.",
+        )
+
     started = time.monotonic()
     try:
         if body.mode == "keyword":
-            # Keyword search requires embeddings; if unavailable, suggest HXQL
-            raise HTTPException(
-                status_code=400,
-                detail="Keyword search is not available. This OpenArch deployment doesn't support vector search. Use HXQL mode instead."
+            # OpenArch server-side fulltext isn't populated in every deployment, but Studio
+            # indexes chunk text in the embeddings index — so keyword search retrieves from
+            # there and keeps chunks that actually contain the term(s).
+            vector = await service.embed_query(body.query)
+            embedding_type = f"{service.embedding_type()}*"
+            result = await client.semantic_search(
+                vector, embedding_type=embedding_type, scope=body.scope, limit=50
             )
+            terms = [t.lower() for t in body.query.split() if t]
+            matched = [
+                _result(hit)
+                for hit in result.get("embeddings", [])
+                if any(t in (hit.get("sysembed_text") or "").lower() for t in terms)
+            ]
+            results, rerank_status = await _rerank(
+                reranker, body.query, matched[: max(body.limit, MAX_RERANK_CANDIDATES)], body.limit
+            )
+            provenance = {"providedBy": "OpenArch chunk index", "extendedBy": "Studio full-text filter",
+                          "requestPath": "/api/query/embeddings", "embeddingType": embedding_type,
+                          "rerank": rerank_status}
 
         elif body.mode == "hxql":
             result = await client.query({"query": body.query, "limit": body.limit})
@@ -95,11 +117,26 @@ async def search(
                           "requestPath": "/api/query", "embeddingType": None, "rerank": None}
 
         elif body.mode in ("semantic", "hybrid"):
-            # Semantic and hybrid search require embeddings; if unavailable, suggest HXQL
-            raise HTTPException(
-                status_code=400,
-                detail=f"Search mode '{body.mode}' is not available. This OpenArch deployment doesn't support vector search. Use HXQL mode instead."
+            hybrid = body.mode == "hybrid"
+            vector = await service.embed_query(body.query)
+            embedding_type = f"{service.embedding_type()}*"
+            result = await client.semantic_search(
+                vector,
+                embedding_type=embedding_type,
+                scope=body.scope,
+                limit=candidate_count(body.limit),
+                chunk_fts=body.query if hybrid else None,
             )
+            results, rerank_status = await _rerank(
+                reranker,
+                body.query,
+                [_result(hit, hybrid=hybrid) for hit in result.get("embeddings", [])],
+                body.limit,
+            )
+            provided_by = "OpenArch hybrid search (kNN + BM25, RRF)" if hybrid else "OpenArch vector search"
+            provenance = {"providedBy": provided_by, "extendedBy": "Studio embedding",
+                          "requestPath": "/api/query/embeddings", "embeddingType": embedding_type,
+                          "rerank": rerank_status}
         else:
             raise HTTPException(status_code=400, detail=f"Unknown search mode: {body.mode}")
     except OpenArchForbidden:

@@ -223,6 +223,19 @@ def test_baseline_mode_never_reaches_reranker() -> None:
 
 
 @respx.mock
+def test_vector_modes_need_a_model_but_hxql_does_not() -> None:
+    client = TestClient(
+        create_app(Settings(openarch_url="http://openarch.test", tika_url="http://tika.test", model_base_url=""))
+    )
+    _auth(client)
+    respx.post(QUERY).mock(return_value=httpx.Response(200, json={"documents": [{"sys_id": "d1"}]}))
+    for mode in ("keyword", "semantic", "hybrid"):
+        res = client.post("/api/search", json={"mode": mode, "query": "q"})
+        assert res.status_code == 400 and "HXQL" in res.json()["detail"]
+    assert client.post("/api/search", json={"mode": "hxql", "query": "select"}).status_code == 200
+
+
+@respx.mock
 def test_empty_query_is_rejected(client: TestClient) -> None:
     _auth(client)
     assert client.post("/api/search", json={"mode": "keyword", "query": "  "}).status_code == 400

@@ -1,5 +1,7 @@
 # `User.properties` OpenAPI schema does not match what `/api/user` returns
 
+> **Filed 2026-12-10:** [Hyland/OpenArch#16](https://github.com/Hyland/OpenArch/issues/16)
+
 ## Summary
 `UserDTO.properties` is a `Map<String, Serializable>`, and the file-based user
 store fills it from the users file's `attributes`, which are `Map<String, String>`.

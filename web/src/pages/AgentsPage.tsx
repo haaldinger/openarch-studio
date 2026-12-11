@@ -34,7 +34,7 @@ const SCENARIOS: Scenario[] = [
   { title: "Browse the Legal folder", description: "List a folder by its path, as you.", tool: "documents_list", args: { folder: "/Demo · Legal", limit: 10 } },
   { title: "Explore the story universe", description: "The synthetic characters behind the Graph page.", tool: "documents_list", args: { folder: "/Demo · Story Universe", limit: 5 } },
   { title: "Agent adds a note", description: "A write: OpenArch checks you may create in Sales.", tool: "documents_create", args: { parent: "/Demo · Sales", title: "Agent note: follow up with Contoso" } },
-  { title: "Sam vs Erin, same question", description: "Every file each of them can read, side by side.", tool: "query", args: { query: "SELECT * FROM SysFile WHERE sysver_isVersion IS NULL ORDER BY sys_title", limit: 8 }, compare: ["sam", "erin"] },
+  { title: "Sam vs Erin, same question", description: "Both look for the 2027 plans: Erin also gets the bonus documents.", tool: "query", args: { query: "SELECT * FROM SysFile WHERE sys_title LIKE '%2027%' AND sysver_isVersion IS NULL ORDER BY sys_title", limit: 8 }, compare: ["sam", "erin"] },
   { title: "Who can find the contract?", description: "Henry (HR) and Fiona (Finance) look for the signed MSA.", tool: "query", args: { query: "SELECT * FROM SysFile WHERE sys_title = 'northwind-contoso-msa.md' AND sysver_isVersion IS NULL", limit: 5 }, compare: ["henry", "fiona"] },
 ];
 

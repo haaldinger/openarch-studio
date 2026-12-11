@@ -21,6 +21,7 @@ from .openarch import (
     OpenArchNotFound,
     OpenArchUnavailable,
 )
+from .parquet import VECTOR_SIZE
 from .rerank import Reranker
 
 router = APIRouter(prefix="/api")
@@ -77,10 +78,11 @@ async def search(
     if not body.query.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query is required")
 
-    if body.mode in ("keyword", "semantic", "hybrid") and not request.app.state.settings.model_base_url:
+    has_model = bool(request.app.state.settings.model_base_url)
+    if body.mode in ("semantic", "hybrid") and not has_model:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Search mode '{body.mode}' needs an embedding model, and none is configured. Use HXQL mode instead.",
+            detail=f"Search mode '{body.mode}' needs an embedding model, and none is configured. Use Keyword or HXQL mode instead.",
         )
 
     started = time.monotonic()
@@ -89,10 +91,13 @@ async def search(
             # OpenArch server-side fulltext isn't populated in every deployment, but Studio
             # indexes chunk text in the embeddings index — so keyword search retrieves from
             # there and keeps chunks that actually contain the term(s).
-            vector = await service.embed_query(body.query)
+            # Without a model there is no query vector, so OpenArch's BM25 over the chunk
+            # text (chunkFTS) does the retrieval and the vector is a placeholder.
+            vector = await service.embed_query(body.query) if has_model else [0.0] * VECTOR_SIZE
             embedding_type = f"{service.embedding_type()}*"
             result = await client.semantic_search(
-                vector, embedding_type=embedding_type, scope=body.scope, limit=50
+                vector, embedding_type=embedding_type, scope=body.scope, limit=50,
+                chunk_fts=None if has_model else body.query,
             )
             terms = [t.lower() for t in body.query.split() if t]
             matched = [

@@ -223,16 +223,33 @@ def test_baseline_mode_never_reaches_reranker() -> None:
 
 
 @respx.mock
-def test_vector_modes_need_a_model_but_hxql_does_not() -> None:
+def test_vector_modes_need_a_model_but_keyword_and_hxql_do_not() -> None:
     client = TestClient(
         create_app(Settings(openarch_url="http://openarch.test", tika_url="http://tika.test", model_base_url=""))
     )
     _auth(client)
     respx.post(QUERY).mock(return_value=httpx.Response(200, json={"documents": [{"sys_id": "d1"}]}))
-    for mode in ("keyword", "semantic", "hybrid"):
+    vector_route = respx.post(VECTOR_QUERY).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "embeddings": [
+                    {"sysembed_docId": "d1", "sysembed_text": "the remote work policy", "sysembed_score": 0.7},
+                    {"sysembed_docId": "d2", "sysembed_text": "unrelated office text", "sysembed_score": 0.6},
+                ]
+            },
+        )
+    )
+    for mode in ("semantic", "hybrid"):
         res = client.post("/api/search", json={"mode": mode, "query": "q"})
-        assert res.status_code == 400 and "HXQL" in res.json()["detail"]
+        assert res.status_code == 400 and "Keyword or HXQL" in res.json()["detail"]
     assert client.post("/api/search", json={"mode": "hxql", "query": "select"}).status_code == 200
+
+    res = client.post("/api/search", json={"mode": "keyword", "query": "remote"})
+    assert res.status_code == 200
+    assert [r["id"] for r in res.json()["results"]] == ["d1"]
+    sent = json.loads(vector_route.calls.last.request.read())
+    assert sent["chunkFTS"] == "remote" and set(sent["vector"]) == {0.0}
 
 
 @respx.mock

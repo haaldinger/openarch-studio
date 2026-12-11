@@ -98,7 +98,8 @@ behavior is unchanged.
   users file). Login and act-as treat a 403 on the repository root as a successful sign-in, because
   personas cannot read the root. `GET /api/session` adds `actingAs` and `demoAdmin`.
 - **Personas.** [`demo.py`](../api/app/demo.py) parses the users file at startup: personas are users with
-  `attributes.studioPersona`; only `{noop}` passwords are usable; zero usable personas fails startup.
+  a top-level `studioPersona` key (not under `attributes`, which OpenArch echoes in a shape the CLI cannot parse);
+  only `{noop}` passwords are usable; zero usable personas fails startup.
   `GET /api/demo/personas` returns `username`, `label`, `groups`, `available`, never a password.
   Passwords stay in API memory.
 - **Chat `actAs`.** `/api/chat` accepts an optional `actAs` persona, honoured only for a demo-admin
@@ -129,7 +130,7 @@ behavior is unchanged.
 - Studio never evaluates permissions. Everything the panel shows comes from `sys_acl`,
   `fulleffectiveacl` and `fulleffectivepermissions` (called with `usernames` = comma-joined **user ids**).
 
-**Verified OpenArch 1.0.60 behaviour** (test stack, 2026-10-28):
+**Verified OpenArch 1.0.60 behaviour** (test stack, 2026-10-28; re-verified on 1.0.952, 2026-12-10):
 
 | Fact | Consequence |
 |---|---|
@@ -542,7 +543,7 @@ Failures are logged and never block startup.
 git clone https://github.com/Hyland/OpenArch && cd OpenArch
 git clone https://github.com/haaldinger/openarch-studio pocs/openarch-studio
 cd pocs/openarch-studio
-cp .env.example .env   # OPENARCH_VERSION=1.0.60, the public ghcr.io/hyland/openarch-app-jvm tag
+cp .env.example .env   # OPENARCH_VERSION=1.0.952, the public ghcr.io/hyland/openarch-app-jvm tag
 docker compose up -d --build
 # one-time model pulls:
 docker compose exec ollama ollama pull nomic-embed-text

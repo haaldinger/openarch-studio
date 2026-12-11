@@ -39,8 +39,8 @@ administratorsGroups: [administrators]
 groups:
   - {id: g1, name: members}
 users:
-  - {id: u1, username: ok, password: "{noop}pw", groups: [members], attributes: {studioPersona: Ok}}
-  - {id: u2, username: locked, password: "{bcrypt}$2a$10$abc", groups: [members], attributes: {studioPersona: Locked}}
+  - {id: u1, username: ok, password: "{noop}pw", groups: [members], studioPersona: Ok}
+  - {id: u2, username: locked, password: "{bcrypt}$2a$10$abc", groups: [members], studioPersona: Locked}
 """,
     )
     demo = load_demo_users(path)
@@ -53,7 +53,7 @@ def test_no_usable_persona_raises(tmp_path: Path) -> None:
         tmp_path,
         """
 users:
-  - {id: u2, username: locked, password: "{bcrypt}$2a$10$abc", groups: [members], attributes: {studioPersona: Locked}}
+  - {id: u2, username: locked, password: "{bcrypt}$2a$10$abc", groups: [members], studioPersona: Locked}
 """,
     )
     with pytest.raises(DemoConfigError):

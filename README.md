@@ -91,7 +91,7 @@ git clone https://github.com/haaldinger/openarch-studio pocs/openarch-studio
 cd pocs/openarch-studio
 
 # 3. Configure and start OpenArch + Studio together
-cp .env.example .env                 # sets OPENARCH_VERSION=1.0.60 (public image, no login)
+cp .env.example .env                 # sets OPENARCH_VERSION=1.0.952 (public image, no login)
 docker compose up -d --build
 
 # one-time: pull the local models Ollama will serve
@@ -167,7 +167,7 @@ Studio never decides access; it displays what OpenArch reports (`sys_acl`, `full
 `fulleffectivepermissions`) and what each identity actually retrieved.
 
 ```bash
-# from pocs/openarch-studio, with OPENARCH_VERSION=1.0.60 in .env
+# from pocs/openarch-studio, with OPENARCH_VERSION=1.0.952 in .env
 docker compose -f compose.yaml -f compose.demo.yaml up -d --build
 ```
 

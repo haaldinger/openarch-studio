@@ -1,5 +1,8 @@
 # Published image `ghcr.io/hyland/openarch-app-jvm` is not anonymously pullable
 
+> **Resolved upstream.** As of 2026-12-10 the image pulls anonymously (`latest` = `1.0.952`);
+> Studio now uses the published tag instead of a local build.
+
 ## Summary
 The README's "clone and run" story implies pulling a published image, but
 `ghcr.io/hyland/openarch-app-jvm` could not be pulled anonymously, and

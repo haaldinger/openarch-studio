@@ -46,7 +46,7 @@ def load_demo_users(path: str) -> DemoUsers:
         groups = tuple(user.get("groups") or ())
         if admin_groups.intersection(groups):
             admins.add(user["username"])
-        label = (user.get("attributes") or {}).get("studioPersona")
+        label = user.get("studioPersona")
         if not label:
             continue
         raw = str(user.get("password") or "")

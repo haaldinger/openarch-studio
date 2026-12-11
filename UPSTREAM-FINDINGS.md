@@ -6,6 +6,9 @@ nothing here blocks the POC.
 
 ## How this OpenArch was deployed
 
+> **Update 2026-12-10:** the image is now anonymously pullable; Studio runs the published
+> `1.0.952` tag (see `.env.example`). The from-source notes below are historical.
+
 The published image `ghcr.io/hyland/openarch-app-jvm` was **not anonymously
 pullable** (`unauthorized`; authenticated as a non-org account → `denied`), so
 OpenArch was built from source:

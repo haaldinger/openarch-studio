@@ -23,6 +23,7 @@ from .demo import DemoUsers
 from .models import Credentials
 
 router = APIRouter(prefix="/api/mcp")
+CLI_VERSION = "0.15.0"
 ALLOWED = {
     "api_ping": set(),
     "version": set(),
@@ -138,8 +139,8 @@ class MCPService:
                     async with stdio_client(params, errlog=stderr) as (read, write):
                         async with ClientSession(read, write) as session:
                             server = (await session.initialize()).serverInfo
-                            if server.version != "0.4.2":
-                                raise HTTPException(503, "OpenArch CLI 0.4.2 is required")
+                            if server.version != CLI_VERSION:
+                                raise HTTPException(503, f"OpenArch CLI {CLI_VERSION} is required")
                             advertised = (await session.list_tools()).tools
                             catalog = {entry.name: entry for entry in advertised}
                             if tool_name is None:

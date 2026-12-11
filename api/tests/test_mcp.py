@@ -117,7 +117,7 @@ def test_mcp_executes_real_version_tool_as_captured_user(settings: Settings) -> 
     result = response.json()
     assert result["caller"] == "fiona"
     assert result["tool"] == "version"
-    assert result["data"]["version"] == "0.4.2"
+    assert result["data"]["version"] == "0.15.0"
     assert result["outcome"] == "success"
     assert "private-test-secret" not in response.text
 

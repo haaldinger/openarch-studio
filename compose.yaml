@@ -1,7 +1,7 @@
 # OpenArch Studio — companion POC stack WITHOUT Ollama.
 # Includes the OpenArch base stack and adds Studio API, UI, Docling (Tika fallback).
 # Ollama and local LLM services are disabled to avoid IT scrutiny.
-# Run from this directory:  docker compose -f compose.no-ollama.yaml up -d --build
+# Run from this directory:  docker compose up -d --build
 name: openarch-studio
 
 include:

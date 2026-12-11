@@ -2,7 +2,7 @@
 
 ## What is live
 
-Studio's Agents page launches the released OpenArch CLI 0.4.2 over stdio through
+Studio's Agents page launches the released OpenArch CLI 0.15.0 over stdio through
 the official Python MCP SDK. It is a real MCP client, not a simulated trace.
 Only `api_ping`, `version`, `query`, `documents_get`, and `documents_list` are
 enabled. The server may advertise other tools; Studio refuses to execute them.
@@ -127,7 +127,7 @@ explicitly before comparing results across clients.
 
 - API tests: run `.venv/bin/python -m pytest -q` from the `api` directory.
 - Web tests/build: `npx vitest run` and `npm run build` from `web`.
-- The Docker API image pins and checksum-verifies CLI 0.4.2 for its architecture.
+- The Docker API image pins and checksum-verifies CLI 0.15.0 for its architecture.
 - Missing CLI/backend, permission errors, timeout, cancellation and partial
   results must stay visible rather than becoming fabricated successful traces.
 - Do not use Docker volume pruning or recreate the original Comicverse data.

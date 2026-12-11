@@ -16,11 +16,12 @@ beforeEach(() => {
     if (url === "/api/session") payload = { username: "fiona", actingAs: null, demoAdmin };
     if (url === "/api/config") payload = { baselineMode: false, demoMode: demoAdmin };
     if (url === "/api/demo/personas") payload = [];
+    if (url === "/api/demo/comicverse/available") payload = { available: true };
     if (url.includes("/api/documents")) payload = { parentId: "root", documents: [] };
     if (url === "/api/mcp/connection") {
       status = unavailable ? 503 : 200;
       payload = unavailable ? { detail: "OpenArch connection check failed" } : {
-        status: "connected", caller: "fiona", server: "openarch", version: "0.4.2", transport: "stdio",
+        status: "connected", caller: "fiona", server: "openarch", version: "0.15.0", transport: "stdio",
         tools: [{ name: "query", enabled: true, description: "Run a query", schema: {
           type: "object", properties: { query: { type: "string" }, limit: { type: "integer", default: 25 } }, required: ["query"],
         } }, { name: "clean", enabled: false, schema: null }],
@@ -51,7 +52,7 @@ describe("Studio MCP Agents", () => {
     renderAgents();
     await waitFor(() => screen.getByRole("heading", { name: "Agents", level: 1 }));
     await user.click(screen.getByRole("button", { name: /^Demo/ }));
-    expect(screen.getByRole("button", { name: "Set up Comicverse" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set up Comicverse" })).toBeEnabled());
   });
 
   it("labels bounded comparison counts as page differences", async () => {

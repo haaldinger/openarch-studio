@@ -104,6 +104,9 @@ users:
       - members
 
   # Studio ACL showcase personas
+  # studioPersona sits beside `attributes` on purpose: OpenArch ignores unknown keys,
+  # but echoes `attributes` from /api/user as flat strings, which the OpenArch CLI's
+  # generated client cannot parse (breaks MCP for personas).
 
   - id: "3f1a0c52-6b0e-4d7e-9a51-0c3d7e2a1f11"
     username: fiona
@@ -114,8 +117,7 @@ users:
     groups:
       - finance
       - members
-    attributes:
-      studioPersona: Finance analyst
+    studioPersona: Finance analyst
 
   - id: "3f1a0c52-6b0e-4d7e-9a51-0c3d7e2a1f12"
     username: henry
@@ -126,8 +128,7 @@ users:
     groups:
       - hr
       - members
-    attributes:
-      studioPersona: HR partner
+    studioPersona: HR partner
 
   - id: "3f1a0c52-6b0e-4d7e-9a51-0c3d7e2a1f13"
     username: sam
@@ -138,8 +139,7 @@ users:
     groups:
       - sales
       - members
-    attributes:
-      studioPersona: Sales rep
+    studioPersona: Sales rep
 
   - id: "3f1a0c52-6b0e-4d7e-9a51-0c3d7e2a1f14"
     username: erin
@@ -152,8 +152,7 @@ users:
       - hr
       - sales
       - members
-    attributes:
-      studioPersona: Executive
+    studioPersona: Executive
 
   - id: "3f1a0c52-6b0e-4d7e-9a51-0c3d7e2a1f15"
     username: cory
@@ -163,5 +162,4 @@ users:
     email: cory@example.com
     groups:
       - members
-    attributes:
-      studioPersona: Contractor
+    studioPersona: Contractor

@@ -1,6 +1,6 @@
 FROM debian:bookworm-slim AS mcp-cli
 ARG TARGETARCH
-ARG OPENARCH_CLI_VERSION=0.4.2
+ARG OPENARCH_CLI_VERSION=0.15.0
 WORKDIR /cli
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && \
 	archive="openarch_${OPENARCH_CLI_VERSION}_linux_${TARGETARCH}.tar.gz" && \

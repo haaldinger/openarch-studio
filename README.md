@@ -176,20 +176,31 @@ docker compose -f compose.yaml -f compose.demo.yaml up -d --build
 ```
 
 The overlay mounts `demo/openarch-users.yml` into OpenArch and Studio and sets `STUDIO_DEMO_MODE=true`.
-Sign in as `admin` / `password`, open the header **Demo** menu and choose **Set up demo**. This creates a
-`Demo · Company`, `Demo · Finance`, `Demo · HR` and `Demo · Sales` root folders (no shared parent) and uploads the fictional
-"Northwind Labs" sample documents from `demo/samples/`. Watch enrichment on **Activity**; **Reset demo**
-deletes the four folders again.
+Sign in as `admin` / `password`, open the header **Demo** menu and choose **Set up demo**. One click
+creates root folders (no shared parent) from `demo/samples/` and needs no AI model:
+
+| Folder | Readable by | What it shows |
+|---|---|---|
+| `Demo · Company`, `Demo · Finance`, `Demo · HR`, `Demo · Sales` | members, finance, hr, sales | The fictional "Northwind Labs" documents behind the permission showcase |
+| `Demo · Formats` | members | A PDF, a Word file, an HTML page and a scanned TIFF invoice that is OCR'd on the way in |
+| `Demo · Legal` | sales, finance | `northwind-contoso-msa.md` with three saved versions (draft 1.0, redline 1.1, signed 2.0) to restore |
+| `Demo · Story Universe` | members | 14 synthetic characters with ready-made relationships, so **Graph** works without a model |
+
+It also seeds the `regions`, `departments` and `document-status` vocabularies for **Admin**, and
+**Agents › Playground** offers one-click scenarios against this data. Watch enrichment on **Activity**;
+**Reset demo** deletes these folders and vocabularies again (Comicverse, below, is kept).
 
 Personas (all with password `password`):
 
 | User | Groups | Label | Sees |
 |---|---|---|---|
-| `fiona` | finance, members | Finance analyst | Company, Finance |
+| `fiona` | finance, members | Finance analyst | Company, Finance, Legal |
 | `henry` | hr, members | HR partner | Company, HR |
-| `sam` | sales, members | Sales rep | Company, Sales |
+| `sam` | sales, members | Sales rep | Company, Sales, Legal |
 | `erin` | finance, hr, sales, members | Executive | Everything |
 | `cory` | members | Contractor | Company; plus `q4-pricing.md` (document-level Read, no end date) |
+
+Everyone in `members` also sees `Demo · Formats` and `Demo · Story Universe`.
 
 Use **Acting as** in the header to browse as a persona (a banner shows who you are). On **Ask**, turn
 on **Compare** to put two personas side by side with one question. A summary strip lists the documents

@@ -25,7 +25,23 @@ from .baseline import require_extensions
 router = APIRouter(prefix="/api/demo")
 
 
+COMICVERSE_PROVENANCE = (
+    "Derived from the retained Comicverse Neo4j graph. Original graph is unchanged; "
+    "source descriptions and artwork retain their original rights."
+)
+UNIVERSE_PROVENANCE = "A synthetic character profile from the Meridian Saga demo universe, written for this demo."
+
+
 def comicverse_profiles(directory: Path) -> list[dict[str, Any]]:
+    return character_profiles(directory, COMICVERSE_PROVENANCE)
+
+
+def universe_profiles(directory: Path) -> list[dict[str, Any]]:
+    return character_profiles(directory, UNIVERSE_PROVENANCE)
+
+
+def character_profiles(directory: Path, provenance: str) -> list[dict[str, Any]]:
+    """Markdown profiles plus a ready-made graph for each character in a characters/relationships export."""
     with (directory / "characters.csv").open(newline="") as handle:
         characters = list(csv.DictReader(handle, skipinitialspace=True))
     with (directory / "relationships.csv").open(newline="") as handle:
@@ -51,7 +67,7 @@ def comicverse_profiles(directory: Path) -> list[dict[str, Any]]:
             value = character.get(key)
             if value and value != "NULL":
                 fields.append(f"{key}: {value}")
-        text = "\n\n".join(fields) + "\n\n## Relationships\n\n" + "\n".join(facts) + "\n\nDerived from the retained Comicverse Neo4j graph. Original graph is unchanged; source descriptions and artwork retain their original rights.\n"
+        text = "\n\n".join(fields) + "\n\n## Relationships\n\n" + "\n".join(facts) + f"\n\n{provenance}\n"
         slug = re.sub(r"[^a-zA-Z0-9-]+", "-", name).strip("-")[:60] or "character"
         suffix = hashlib.sha256(identifier.encode()).hexdigest()[:10]
         profiles.append({"id": identifier, "collection": collection, "filename": f"{slug}-{suffix}.md", "text": text, "graph": graph})
@@ -139,7 +155,7 @@ async def setup_comicverse(
 
 # Department -> group that can read its root-level folder. No shared parent: ACEs are additive down
 # the tree, so a parent grant to `members` would expose every department folder.
-FOLDER_GROUPS = {"Company": "members", "Finance": "finance", "HR": "hr", "Sales": "sales"}
+FOLDER_GROUPS = {"Company": "members", "Finance": "finance", "HR": "hr", "Sales": "sales", "Formats": "members"}
 # Document-level Read granted to a persona on one sample (the live time limit is added by hand).
 PERSONA_READS = {("Sales", "q4-pricing.md"): "cory"}
 
@@ -186,6 +202,103 @@ async def _ensure_folder(
         },
     )
     return created["sys_id"]
+
+
+# ---- extra packs, set up alongside the department folders -------------------------------
+LEGAL, UNIVERSE = "Legal", "Story Universe"
+PACK_FOLDERS = {LEGAL: ("sales", "finance"), UNIVERSE: ("members",)}
+CONTRACT = "northwind-contoso-msa.md"
+# Each step replaces the content, then saves a version: draft 1.0, redline 1.1, signed 2.0.
+CONTRACT_STEPS = (("1-draft.md", False), ("2-redline.md", True), ("3-signed.md", False))
+
+
+def _groups_read(demo: DemoUsers, groups: tuple[str, ...]) -> list[RuleIn]:
+    return [rule for group in groups for rule in _group_read(demo, group)]
+
+
+def _start_enrichment(service: Any, background: BackgroundTasks, origin: Credentials, doc_id: str,
+                      filename: str, content: bytes, mime: str, after: Any = None) -> str:
+    job = service.store.create(doc_id, filename, origin.username)
+
+    async def run() -> None:
+        try:
+            await service.run(job, origin, content=content, mime=mime)
+        finally:
+            if after is not None:
+                after()
+
+    background.add_task(run)
+    return job.id
+
+
+async def _setup_contract(client: OpenArchClient, demo: DemoUsers, origin: Credentials, source: Path,
+                          service: Any, background: BackgroundTasks) -> list[str]:
+    folder = await _ensure_folder(client, ROOT_DOCUMENT_ID, _title(LEGAL), _groups_read(demo, PACK_FOLDERS[LEGAL]))
+    if await _find_child(client, folder, CONTRACT) is not None:
+        return []
+    steps = [(source / name).read_bytes() for name, _ in CONTRACT_STEPS]
+    created = await client.create_document(folder, {
+        "sys_primaryType": "SysFile", "sys_title": CONTRACT, "sys_name": CONTRACT,
+        "sys_mixinTypes": ["SysFilish", "SysVersionable"],
+        "sysfile_blob": {"uploadId": await client.upload_binary(CONTRACT, "text/markdown", steps[0])},
+    })
+    doc_id = created["sys_id"]
+    for index, ((_, minor), content) in enumerate(zip(CONTRACT_STEPS, steps)):
+        if index:
+            upload = await client.upload_binary(CONTRACT, "text/markdown", content)
+            await client.update_document(doc_id, {"sysfile_blob": {"uploadId": upload}})
+        await client.checkin(doc_id, minor=minor)
+    await client.wait_for_indexing()
+    if service is None:
+        return []
+    return [_start_enrichment(service, background, origin, doc_id, CONTRACT, steps[-1], "text/markdown")]
+
+
+async def _setup_universe(client: OpenArchClient, demo: DemoUsers, origin: Credentials, source: Path,
+                          store: Any, service: Any, background: BackgroundTasks) -> list[str]:
+    folder = await _ensure_folder(client, ROOT_DOCUMENT_ID, _title(UNIVERSE), _groups_read(demo, PACK_FOLDERS[UNIVERSE]))
+    jobs = []
+    for profile in universe_profiles(source):
+        doc_id = await _find_child(client, folder, profile["filename"])
+        if doc_id is None:
+            content = profile["text"].encode()
+            document = await store_and_enrich(client, folder, profile["filename"], content, origin, background, service=None)
+            doc_id = document["sys_id"]
+            if service is not None:
+                # Enrichment with a model extracts its own graph; the authored one wins.
+                restore = lambda d=doc_id, g=profile["graph"]: store.put(d, g)
+                jobs.append(_start_enrichment(service, background, origin, doc_id, profile["filename"], content,
+                                              "text/markdown", after=restore))
+        store.put(doc_id, profile["graph"])
+    return jobs
+
+
+async def _setup_vocabularies(client: OpenArchClient, spec: dict[str, Any]) -> None:
+    existing = {v["sysvocab_id"] for v in await client.request_json("GET", "/api/vocabularies")}
+    for vocabulary, definition in spec.items():
+        if vocabulary not in existing:
+            await client.request_json("POST", "/api/vocabularies",
+                                      json={"sysvocab_id": vocabulary, "sysvocab_label": definition["label"]})
+        keys = {e["sysvocab_key"] for e in await client.request_json("GET", f"/api/vocabularies/{vocabulary}")}
+        for key, label in definition["entries"].items():
+            if key not in keys:
+                await client.request_json("POST", f"/api/vocabularies/{vocabulary}",
+                                          json={"sysvocab_id": vocabulary, "sysvocab_key": key, "sysvocab_label": label})
+
+
+async def _reset_vocabularies(client: OpenArchClient, spec: dict[str, Any]) -> None:
+    from .openarch import OpenArchNotFound
+
+    for vocabulary in spec:
+        try:
+            await client.request_json("DELETE", f"/api/vocabularies/{vocabulary}")
+        except OpenArchNotFound:
+            pass
+
+
+def _vocabulary_spec(samples: Path) -> dict[str, Any]:
+    path = samples / "packs" / "vocabularies.json"
+    return json.loads(path.read_text()) if path.is_file() else {}
 
 
 def _samples_dir(settings: Settings) -> Path:
@@ -241,6 +354,13 @@ async def setup_demo(
                 )
                 if "_studioJobId" in document:
                     jobs.append(document["_studioJobId"])
+        packs = samples / "packs"
+        if (packs / "contract").is_dir():
+            jobs += await _setup_contract(client, demo, origin, packs / "contract", service, background)
+        if (packs / "universe").is_dir():
+            jobs += await _setup_universe(client, demo, origin, packs / "universe",
+                                          request.app.state.graph.store, service, background)
+        await _setup_vocabularies(client, _vocabulary_spec(samples))
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
     return {"folders": folders, "jobs": jobs}
@@ -256,13 +376,15 @@ async def reset_demo(
     client = OpenArchClient(settings.openarch_url, origin)
     try:
         graph = request.app.state.graph.store
-        for name in FOLDER_GROUPS:
+        for name in [*FOLDER_GROUPS, *PACK_FOLDERS]:
             folder_id = await _find_child(client, ROOT_DOCUMENT_ID, _title(name))
             if folder_id is None:
                 continue
             for doc in (await client.browse_children(folder_id)).get("documents", []):
                 graph.remove(doc["sys_id"])
             await client.delete_document(folder_id)
+        if settings.demo_samples_dir:
+            await _reset_vocabularies(client, _vocabulary_spec(Path(settings.demo_samples_dir)))
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)

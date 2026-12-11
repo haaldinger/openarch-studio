@@ -6,11 +6,14 @@ import { App } from "../src/app";
 
 let unavailable = false;
 let demoAdmin = false;
+const posted: { url: string; body: Record<string, unknown> }[] = [];
 beforeEach(() => {
   unavailable = false;
   demoAdmin = false;
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  posted.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (init?.method === "POST" && init.body) posted.push({ url, body: JSON.parse(String(init.body)) });
     let payload: unknown = {};
     let status = 200;
     if (url === "/api/session") payload = { username: "fiona", actingAs: null, demoAdmin };
@@ -97,6 +100,31 @@ describe("Studio MCP Agents", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search JSON" }));
     await user.type(screen.getByRole("searchbox", { name: "Search JSON" }), "documents");
     expect(screen.getByText("sys_title", { exact: true })).toBeVisible();
+  });
+
+  it("runs a ready-made scenario in one click, connecting first if needed", async () => {
+    demoAdmin = true;
+    const user = userEvent.setup();
+    renderAgents();
+    await waitFor(() => screen.getByRole("heading", { name: "Agents", level: 1 }));
+    await user.click(screen.getByRole("tab", { name: "Playground" }));
+    await user.click(screen.getByRole("button", { name: /Who can find the contract\?/ }));
+
+    await waitFor(() => expect(posted.some((p) => p.url === "/api/mcp/compare")).toBe(true));
+    const compare = posted.find((p) => p.url === "/api/mcp/compare")!.body;
+    expect(compare.personas).toEqual(["henry", "fiona"]);
+    expect(compare.tool).toBe("query");
+    expect(String((compare.arguments as { query: string }).query)).toContain("northwind-contoso-msa.md");
+    expect(await screen.findByText("Left page only: 1")).toBeInTheDocument();
+  });
+
+  it("offers only single-identity scenarios to people who cannot compare personas", async () => {
+    const user = userEvent.setup();
+    renderAgents();
+    await waitFor(() => screen.getByRole("heading", { name: "Agents", level: 1 }));
+    await user.click(screen.getByRole("tab", { name: "Playground" }));
+    expect(screen.getByRole("button", { name: /Who is the agent\?/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Who can find the contract\?/ })).not.toBeInTheDocument();
   });
 
   it("does not report Connected when the backend check fails", async () => {

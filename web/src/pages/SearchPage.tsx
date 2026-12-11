@@ -24,8 +24,9 @@ const PLACEHOLDER: Record<SearchMode, string> = {
 
 // HXQL is SQL-like but unfamiliar — give people working starting points.
 const HXQL_SAMPLES: { label: string; query: string }[] = [
-  { label: "All documents", query: "SELECT * FROM SysContent ORDER BY sys_title" },
-  { label: "Files only", query: "SELECT * FROM SysFile ORDER BY sys_title" },
+  // Saved versions are snapshot documents too; the everyday examples leave them out.
+  { label: "All documents", query: "SELECT * FROM SysContent WHERE sysver_isVersion IS NULL ORDER BY sys_title" },
+  { label: "Files only", query: "SELECT * FROM SysFile WHERE sysver_isVersion IS NULL ORDER BY sys_title" },
   { label: "Folders only", query: "SELECT * FROM SysFolder ORDER BY sys_title" },
   {
     label: "AI-ready (enriched) docs",
@@ -37,8 +38,9 @@ const HXQL_SAMPLES: { label: string; query: string }[] = [
   },
   {
     label: "By exact title",
-    query: "SELECT * FROM SysFile WHERE sys_title = '21Greek_GR01_InvoiceNo.tif'",
+    query: "SELECT * FROM SysFile WHERE sys_title = 'northwind-contoso-msa.md' AND sysver_isVersion IS NULL",
   },
+  { label: "Saved versions", query: "SELECT * FROM SysFile WHERE sysver_isVersion = true ORDER BY sys_title" },
   {
     label: "Extracted total over 1000",
     query: "SELECT * FROM SysContent WHERE cinctx_contextProperties.total > 1000",

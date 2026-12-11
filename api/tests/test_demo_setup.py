@@ -28,8 +28,12 @@ OA = "http://openarch.test"
 ROOT_ID = "00000000-0000-0000-0000-000000000000"
 ADMIN_AUTH = "Basic " + base64.b64encode(b"admin:password").decode()
 USERS = load_demo_users(USERS_FILE)
-FOLDERS = {"Company": "members", "Finance": "finance", "HR": "hr", "Sales": "sales"}
+FOLDERS = {"Company": "members", "Finance": "finance", "HR": "hr", "Sales": "sales", "Formats": "members"}
 TITLES = {name: f"Demo · {name}" for name in FOLDERS}
+PACK_TITLES = {"Demo · Legal", "Demo · Story Universe"}
+PACKS = SAMPLES / "packs"
+CONTRACT = "northwind-contoso-msa.md"
+VOCABULARIES = json.loads((PACKS / "vocabularies.json").read_text())
 
 
 def ace(group: str) -> dict[str, Any]:
@@ -44,6 +48,10 @@ class FakeOpenArch:
         self.created: list[tuple[str, dict[str, Any]]] = []  # (parentId, payload)
         self.deleted: list[str] = []
         self.requests: list[httpx.Request] = []
+        self.updated: list[tuple[str, dict[str, Any]]] = []
+        self.checkins: list[tuple[str, bool]] = []
+        self.vocabularies: dict[str, dict[str, str]] = {}
+        self.vocabulary_deletes: list[str] = []
         self._n = 0
 
     def seed(self, parent: str, title: str, primary_type: str = "SysFolder") -> str:
@@ -61,6 +69,40 @@ class FakeOpenArch:
         respx.post(f"{OA}/api/upload").mock(side_effect=self._upload)
         respx.post(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._create)
         respx.delete(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._delete)
+        respx.put(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._update)
+        respx.post(re.compile(rf"{OA}/api/documents/[^/]+/checkin")).mock(side_effect=self._checkin)
+        respx.route(url__regex=rf"{OA}/api/vocabularies(/[^/]+)?$").mock(side_effect=self._vocabulary)
+
+    def _update(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        self.updated.append((request.url.path.rsplit("/", 1)[1], json.loads(request.content)))
+        return httpx.Response(200, json={})
+
+    def _checkin(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        doc_id = request.url.path.split("/")[-2]
+        minor = request.url.params["minor"] == "true"
+        self.checkins.append((doc_id, minor))
+        return httpx.Response(200, json={"sys_id": f"v{len(self.checkins)}"})
+
+    def _vocabulary(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        parts = request.url.path.split("/")[2:]  # ["vocabularies"] or ["vocabularies", id]
+        body = json.loads(request.content) if request.content else {}
+        if len(parts) == 1 and request.method == "GET":
+            return httpx.Response(200, json=[{"sysvocab_id": v} for v in self.vocabularies])
+        if len(parts) == 1 and request.method == "POST":
+            self.vocabularies[body["sysvocab_id"]] = {}
+            return httpx.Response(201, json=body)
+        vocabulary = parts[1]
+        if request.method == "DELETE":
+            self.vocabulary_deletes.append(vocabulary)
+            return httpx.Response(204) if self.vocabularies.pop(vocabulary, None) is not None else httpx.Response(404)
+        if request.method == "GET":
+            entries = self.vocabularies.get(vocabulary, {})
+            return httpx.Response(200, json=[{"sysvocab_id": vocabulary, "sysvocab_key": k, "sysvocab_label": l} for k, l in entries.items()])
+        self.vocabularies[vocabulary][body["sysvocab_key"]] = body["sysvocab_label"]
+        return httpx.Response(201, json=body)
 
     def _get(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -138,14 +180,17 @@ def test_setup_creates_folders_with_group_acls(demo_client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     folders = _folder_payloads(fake)
-    assert set(folders) == set(TITLES.values())
+    assert set(folders) == set(TITLES.values()) | PACK_TITLES
     for name, group in FOLDERS.items():
         assert folders[TITLES[name]]["sys_acl"] == [ace(group)]
     assert body["folders"] == {name: fake.id_of(ROOT_ID, TITLES[name]) for name in FOLDERS}
-    assert len(body["jobs"]) == 8
     uploaded = _file_payloads(fake)
-    assert set(uploaded) == {p.name for p in SAMPLES.glob("*/*.md")}
+    samples = {p.name for name in FOLDERS for p in (SAMPLES / name).iterdir()}
+    assert samples <= set(uploaded)
+    assert {"fabrikam-invoice-scan.tiff", "partner-onboarding-checklist.docx", "travel-policy-2027.pdf"} <= samples
     assert all(payload["sysfile_blob"]["uploadId"].startswith("upl-") for payload in uploaded.values())
+    # Every stored file gets enriched: the samples, the contract and each universe profile.
+    assert len(body["jobs"]) == len(uploaded)
 
 
 @respx.mock
@@ -157,11 +202,11 @@ def test_department_folders_have_no_shared_parent(demo_client: TestClient) -> No
     demo_client.post("/api/demo/setup")
 
     folders = [(parent, p) for parent, p in fake.created if p["sys_primaryType"] == "SysFolder"]
-    assert len(folders) == 4
+    assert len(folders) == len(FOLDERS) + len(PACK_TITLES)
     assert all(parent == ROOT_ID for parent, _ in folders)
     members = USERS.group_ids["members"]
     granting = {p["sys_title"] for _, p in folders if any(a["group"]["id"] == members for a in p["sys_acl"])}
-    assert granting == {"Demo · Company"}
+    assert granting == {"Demo · Company", "Demo · Formats", "Demo · Story Universe"}
 
 
 @respx.mock
@@ -178,6 +223,7 @@ def test_setup_is_idempotent(demo_client: TestClient) -> None:
     assert second.status_code == 200
     assert len(fake.created) == created
     assert len(demo_client.runs) == runs  # type: ignore[attr-defined]
+    assert len(fake.checkins) == 3
     assert second.json()["folders"] == first["folders"]
     assert second.json()["jobs"] == []
 
@@ -311,7 +357,7 @@ def test_setup_missing_samples_dir_is_a_clear_error(demo_client: TestClient) -> 
 @respx.mock
 def test_reset_deletes_demo_folders(demo_client: TestClient) -> None:
     fake = FakeOpenArch()
-    demo = [fake.seed(ROOT_ID, title) for title in TITLES.values()]
+    demo = [fake.seed(ROOT_ID, title) for title in [*TITLES.values(), *PACK_TITLES]]
     fake.seed(ROOT_ID, "Other")
     fake.install()
     _sign_in(demo_client)
@@ -341,3 +387,66 @@ def test_reset_forbidden_for_non_admin(demo_client: TestClient) -> None:
 
     assert demo_client.delete("/api/demo").status_code == 403
     assert fake.deleted == []
+
+
+@respx.mock
+def test_contract_pack_has_three_saved_versions_and_is_enriched_at_its_signed_text(demo_client: TestClient) -> None:
+    fake = FakeOpenArch()
+    fake.install()
+    _sign_in(demo_client)
+
+    demo_client.post("/api/demo/setup")
+
+    legal = _folder_payloads(fake)["Demo · Legal"]
+    assert legal["sys_acl"] == [ace("sales"), ace("finance")]
+    contract = _file_payloads(fake)[CONTRACT]
+    assert "SysVersionable" in contract["sys_mixinTypes"]
+    contract_id = fake.id_of(fake.id_of(ROOT_ID, "Demo · Legal"), CONTRACT)
+    # draft 1.0, redline 1.1, signed 2.0: each later step replaces the content first.
+    assert fake.checkins == [(contract_id, False), (contract_id, True), (contract_id, False)]
+    assert [u["sysfile_blob"]["uploadId"] for d, u in fake.updated if d == contract_id] == [f"upl-{CONTRACT}"] * 2
+    runs = [r for r in demo_client.runs if r[0].doc_id == contract_id]  # type: ignore[attr-defined]
+    assert len(runs) == 1 and runs[0][2]["content"] == (PACKS / "contract" / "3-signed.md").read_bytes()
+
+
+@respx.mock
+def test_universe_pack_builds_its_graph_without_a_model(demo_client: TestClient) -> None:
+    fake = FakeOpenArch()
+    fake.install()
+    _sign_in(demo_client)
+
+    demo_client.post("/api/demo/setup")
+
+    universe = fake.id_of(ROOT_ID, "Demo · Story Universe")
+    profiles = fake.children[universe]
+    assert len(profiles) == 14
+    store = demo_client.app.state.graph.store  # type: ignore[attr-defined]
+    lumen = next(d["sys_id"] for d in profiles if d["sys_title"].startswith("Lumen-"))
+    graph = store.get(lumen)
+    labels = {e["label"] for e in graph.entities.values()}
+    assert {"Lumen", "The Lantern Guard", "Eclipse", "Northwind Comics"} <= labels
+    assert ("char:lumen", "char:eclipse", "ENEMY_OF") in graph.relations
+
+
+def test_universe_profiles_say_they_are_synthetic() -> None:
+    from app.demo_setup import universe_profiles
+
+    profile = universe_profiles(PACKS / "universe")[0]
+    assert "synthetic" in profile["text"].lower() and "Comicverse" not in profile["text"]
+
+
+@respx.mock
+def test_vocabularies_are_seeded_once_and_removed_on_reset(demo_client: TestClient) -> None:
+    fake = FakeOpenArch()
+    fake.install()
+    _sign_in(demo_client)
+
+    demo_client.post("/api/demo/setup")
+    demo_client.post("/api/demo/setup")
+
+    assert fake.vocabularies == {name: spec["entries"] for name, spec in VOCABULARIES.items()}
+    posts = [r for r in fake.requests if r.method == "POST" and "/vocabularies" in r.url.path]
+    assert len(posts) == len(VOCABULARIES) + sum(len(v["entries"]) for v in VOCABULARIES.values())
+
+    assert demo_client.delete("/api/demo").status_code == 204
+    assert fake.vocabularies == {}

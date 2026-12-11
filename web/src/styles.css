@@ -609,6 +609,45 @@ code {
   font-size: 0.85rem;
 }
 
+/* ── Agent scenarios ─────────────────────────────────────────────── */
+.mcp-scenarios {
+  margin: 4px 0 22px;
+}
+.mcp-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.mcp-scenario {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.mcp-scenario:hover:not(:disabled) {
+  border-color: var(--studio);
+  background: var(--studio-bg);
+}
+.mcp-scenario:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.mcp-scenario strong {
+  font-size: 0.92rem;
+}
+.mcp-scenario span {
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
 /* ── Upload progress ─────────────────────────────────────────────── */
 .upload-progress {
   display: flex;

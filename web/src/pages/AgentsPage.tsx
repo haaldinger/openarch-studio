@@ -12,11 +12,31 @@ function defaults(tool: MCPTool): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const [key, property] of Object.entries(tool.schema?.properties ?? {})) {
     if (property.default !== undefined) values[key] = property.default;
-    else if (key === "query") values[key] = "SELECT * FROM SysFile";
+    else if (key === "query") values[key] = "SELECT * FROM SysFile WHERE sysver_isVersion IS NULL";
     else if (key === "id_or_path" || key === "folder") values[key] = "/";
   }
   return values;
 }
+
+interface Scenario {
+  title: string;
+  description: string;
+  tool: string;
+  args: Record<string, unknown>;
+  /** Run as these two personas side by side (demo admins only). */
+  compare?: [string, string];
+}
+
+// Ready-made runs against the demo data, so the playground shows something useful in one click.
+// Limits stay small: the CLI cuts results above 16 KB, and full documents are large.
+const SCENARIOS: Scenario[] = [
+  { title: "Who is the agent?", description: "The identity and connection the agent runs with.", tool: "config_whoami", args: {} },
+  { title: "Browse the Legal folder", description: "List a folder by its path, as you.", tool: "documents_list", args: { folder: "/Demo · Legal", limit: 10 } },
+  { title: "Explore the story universe", description: "The synthetic characters behind the Graph page.", tool: "documents_list", args: { folder: "/Demo · Story Universe", limit: 5 } },
+  { title: "Agent adds a note", description: "A write: OpenArch checks you may create in Sales.", tool: "documents_create", args: { parent: "/Demo · Sales", title: "Agent note: follow up with Contoso" } },
+  { title: "Sam vs Erin, same question", description: "Every file each of them can read, side by side.", tool: "query", args: { query: "SELECT * FROM SysFile WHERE sysver_isVersion IS NULL ORDER BY sys_title", limit: 8 }, compare: ["sam", "erin"] },
+  { title: "Who can find the contract?", description: "Henry (HR) and Fiona (Finance) look for the signed MSA.", tool: "query", args: { query: "SELECT * FROM SysFile WHERE sys_title = 'northwind-contoso-msa.md' AND sysver_isVersion IS NULL", limit: 5 }, compare: ["henry", "fiona"] },
+];
 
 function Result({ result }: { result: MCPResult }) {
   const record = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null;
@@ -82,7 +102,7 @@ export function AgentsPage() {
     setBusy(false);
   }
 
-  async function check() {
+  async function check(): Promise<MCPConnection | null> {
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
@@ -92,20 +112,41 @@ export function AgentsPage() {
     setComparison(null);
     try {
       const fresh = await checkMCPConnection(abort.signal);
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return null;
       setConnection(fresh);
       const initial = fresh.tools.find((tool) => tool.enabled && tool.name === "query") ?? fresh.tools.find((tool) => tool.enabled);
       if (initial) { setToolName(initial.name); setArgs(defaults(initial)); }
+      return fresh;
     } catch (failure) {
       if (!abort.signal.aborted) setError(failure instanceof ApiError ? failure.message : "Connection check failed");
+      return null;
     } finally {
       if (!abort.signal.aborted) setBusy(false);
     }
   }
 
-  async function run(event: FormEvent) {
+  function run(event: FormEvent) {
     event.preventDefault();
     if (!selected) return;
+    void execute(toolName, args, comparing && session.demoAdmin ? identities : undefined);
+  }
+
+  async function runScenario(scenario: Scenario) {
+    const live = connection ?? (await check());
+    const tool = live?.tools.find((entry) => entry.enabled && entry.name === scenario.tool);
+    if (!tool) {
+      if (live) setError(`${scenario.tool} is not enabled in Studio`);
+      return;
+    }
+    const values = { ...defaults(tool), ...scenario.args };
+    setToolName(scenario.tool);
+    setArgs(values);
+    setCompare(Boolean(scenario.compare));
+    if (scenario.compare) setIdentities(scenario.compare);
+    await execute(scenario.tool, values, scenario.compare);
+  }
+
+  async function execute(tool: string, values: Record<string, unknown>, pair?: string[]) {
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
@@ -113,7 +154,7 @@ export function AgentsPage() {
     setResults([]);
     setComparison(null);
     try {
-      const result = await runMCPTool(toolName, args, abort.signal, comparing && session.demoAdmin ? identities : undefined);
+      const result = await runMCPTool(tool, values, abort.signal, pair);
       if (abort.signal.aborted) return;
       if ("results" in result) { setResults(result.results); setComparison(result); }
       else setResults([result]);
@@ -145,6 +186,17 @@ export function AgentsPage() {
         <div className="mcp-tool-ledger">{connection.tools.map((tool) => <div key={tool.name}><code>{tool.name}</code><span className={`tag ${tool.enabled ? "native" : "model"}`}>{tool.enabled ? "Enabled" : "Not enabled"}</span></div>)}</div>
       </>}
       {tab === "playground" && <>
+        <section className="mcp-scenarios" aria-label="Scenarios">
+          <h2 className="mcp-section-title">Try a scenario</h2>
+          <div className="mcp-scenario-grid">
+            {SCENARIOS.filter((scenario) => !scenario.compare || session.demoAdmin).map((scenario) => (
+              <button key={scenario.title} type="button" className="mcp-scenario" disabled={busy} onClick={() => void runScenario(scenario)}>
+                <strong>{scenario.title}</strong>
+                <span>{scenario.description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
         <form className="mcp-form" onSubmit={run}>
           <label className="mcp-field">Tool<button type="button" className="btn-secondary mcp-tool-button" onClick={() => { setFilter(""); setPicker(true); }} disabled={!connection || busy}>{toolName}<ChevronDown size={16} /></button></label>
           {Object.entries(selected?.schema?.properties ?? {}).map(([key, property]) => <label className="mcp-field" key={key}>{key}

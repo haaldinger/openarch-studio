@@ -25,8 +25,11 @@ as attributed Markdown profiles, preserving their outgoing graph relationships.
 This is a character-centered projection, not a claim to replicate the entire
 Neo4j database or provide Cypher through the upstream CLI.
 
-The source export is staged in Studio's existing persistent volume at
-`/data/comicverse/characters.csv` and `/data/comicverse/relationships.csv`.
+The source export is staged in Studio's persistent volume at
+`/data/comicverse/characters.csv` and `/data/comicverse/relationships.csv`. Removing the `studio-data`
+volume removes them too; restage them with `docker cp` from the workspace copy above, or the menu entry
+reads "(unavailable)". Without them, `Demo · Story Universe` (part of **Set up demo**) shows the same
+graph features with synthetic characters.
 Its manifest records exactly which new OpenArch documents belong to this import.
 In demo mode, a demo admin can use **Demo > Set up Comicverse** to prepare or
 reopen the collection. Normal demo reset does not delete Comicverse.

@@ -1,0 +1,5 @@
+{
+  "regions": {"label": "Regions", "entries": {"emea": "Europe, Middle East and Africa", "amer": "Americas", "apac": "Asia Pacific"}},
+  "departments": {"label": "Departments", "entries": {"sales": "Sales", "finance": "Finance", "hr": "Human Resources", "legal": "Legal"}},
+  "document-status": {"label": "Document status", "entries": {"draft": "Draft", "in-review": "In review", "approved": "Approved", "signed": "Signed", "archived": "Archived"}}
+}

@@ -276,7 +276,12 @@ cd eval && python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
 .venv/bin/studio-eval run --label my-change
 ```
 
-Baseline results (`eval/baselines/baseline-nomic.json`, overall aggregates):
+The sample corpus is ten synthetic invoices in [`eval/samples/`](eval/samples); every company,
+address and number in them is invented. The results below were measured on an earlier corpus that
+has since been replaced, so they are not directly comparable with new runs; record a fresh baseline
+in `eval/baselines/` before comparing.
+
+Earlier baseline (overall aggregates):
 
 | Metric | Mean | n |
 | --- | --- | --- |
@@ -300,9 +305,8 @@ are the weakest links; the next sub-projects (multilingual embeddings, hybrid se
 
 ### Hybrid search vs. baseline
 
-[`eval/baselines/hybrid-1060.json`](eval/baselines/hybrid-1060.json): OpenArch 1.0.60, Ask with hybrid
-search (`chunkFTS`, kNN + BM25 merged with RRF), otherwise the same models. Compare with
-`studio-eval compare eval/baselines/baseline-nomic.json eval/baselines/hybrid-1060.json`.
+OpenArch 1.0.60, Ask with hybrid search (`chunkFTS`, kNN + BM25 merged with RRF), otherwise the
+same models, on the same earlier corpus.
 
 | Metric | Baseline | Hybrid | Change |
 |---|---|---|---|

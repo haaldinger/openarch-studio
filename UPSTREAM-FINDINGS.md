@@ -20,11 +20,11 @@ git init && git add -A && git commit -m snapshot    # build needs SCM metadata
 JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home \
   mvn -q -DskipTests -T1C package
 # minimal public-base image (official Dockerfile needs a gated dhi.io base + release-only licenses)
-docker build -f server/openarch-app/Dockerfile.local \
+docker build -f pocs/openarch-studio/openarch-local/Dockerfile \
   -t ghcr.io/hyland/openarch-app-jvm:1.0.0 server/openarch-app
 ```
 
-`server/openarch-app/Dockerfile.local` is the throwaway dev image used for this.
+[`openarch-local/Dockerfile`](./openarch-local/Dockerfile) is the throwaway dev image used for this.
 
 ## Upstream candidates (OpenArch product repo)
 

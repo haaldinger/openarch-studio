@@ -4,7 +4,7 @@ from pathlib import Path
 from studio_eval.golden import check_evidence, load_golden
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
-SAMPLES = (EVAL_DIR / ".." / ".." / ".." / "sample_images").resolve()
+SAMPLES = EVAL_DIR / "samples"
 GOLDEN = EVAL_DIR / "golden.yaml"
 FIXTURES = EVAL_DIR / "fixtures" / "extracted"
 

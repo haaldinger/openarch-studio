@@ -383,9 +383,9 @@ def test_compare_missing_file_exits_2(env, capsys):
     assert "Traceback" not in capsys.readouterr().err
 
 
-def test_default_samples_dir_resolves_to_repo_sample_images(monkeypatch):
+def test_default_samples_dir_is_eval_samples(monkeypatch):
     monkeypatch.delenv("STUDIO_EVAL_SAMPLES_DIR", raising=False)
     import studio_eval
 
-    expected = (cli.Path(studio_eval.__file__).parent.parent / "../../../sample_images").resolve()
+    expected = cli.Path(studio_eval.__file__).parent.parent / "samples"
     assert cli.settings_from_env()["samples_dir"] == expected

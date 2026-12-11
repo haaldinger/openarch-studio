@@ -37,9 +37,7 @@ def settings_from_env() -> dict:
         "judge_base_url": env("STUDIO_EVAL_JUDGE_BASE_URL", "http://localhost:11434/v1"),
         "judge_model": env("STUDIO_EVAL_JUDGE_MODEL", "qwen3"),
         "embed_model": env("STUDIO_EVAL_EMBED_MODEL", "nomic-embed-text"),
-        "samples_dir": (
-            Path(samples) if samples else (EVAL_DIR / "../../../sample_images").resolve()
-        ),
+        "samples_dir": Path(samples) if samples else EVAL_DIR / "samples",
     }
 
 

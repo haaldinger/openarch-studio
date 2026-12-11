@@ -1,211 +1,211 @@
 - id: en-invoice-number
-  question: "What is the invoice number on the English invoice from Tail Ltd?"
-  answer: "The invoice number is 15404052."
-  evidence: "Invoice No. Customer No. 15404052"
-  sources: [{file: 03English_DE01_STP.tif, page: 1}]
+  question: "What is the invoice number on the English invoice from Tailspin Parts Ltd?"
+  answer: "The invoice number is 58210447."
+  evidence: "Invoice No. 58210447"
+  sources: [{file: 01-en-tailspin-parts.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: en-vendor
-  question: "Which company issued the English-language invoice addressed to Hyland Software Inc in Freiburg?"
-  answer: "The invoice was issued by Tail Ltd."
-  evidence: "Tail Ltd"
-  sources: [{file: 03English_DE01_STP.tif, page: 1}]
+  question: "Which UK company issued the invoice for the hydraulic pump seal kits?"
+  answer: "The invoice was issued by Tailspin Parts Ltd."
+  evidence: "Tailspin Parts Ltd"
+  sources: [{file: 01-en-tailspin-parts.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: en-payment-terms
-  question: "What are the payment terms on invoice 15404052?"
+  question: "What are the payment terms on invoice 58210447?"
   answer: "The payment terms are 30 days net."
-  evidence: "30 days net"
-  sources: [{file: 03English_DE01_STP.tif, page: 1}]
+  evidence: "Payment terms 30 days net"
+  sources: [{file: 01-en-tailspin-parts.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: es-invoice-number
-  question: "What is the invoice number of the Spanish invoice issued to Hyland Software in Madrid?"
-  answer: "The invoice number is B/90014."
-  evidence: "Nº Factura B/90014"
-  sources: [{file: 04Spanish_ES01_STP.tif, page: 1}]
+  question: "What is the invoice number of the Spanish office supplies invoice from Suministros Lucerna?"
+  answer: "The invoice number is B/40377."
+  evidence: "Nº Factura B/40377"
+  sources: [{file: 02-es-suministros-lucerna.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: es-total
-  question: "¿Cuál es el TOTAL FACTURA de la factura española de Ken el perro?"
-  answer: "El total de la factura es 9.733,33 EUR."
-  evidence: "TOTAL FACTURA 9.733,33"
-  sources: [{file: 04Spanish_ES01_STP.tif, page: 1}]
+  question: "¿Cuál es el TOTAL FACTURA de la factura de Suministros Lucerna?"
+  answer: "El total de la factura es 2.128,15 EUR."
+  evidence: "TOTAL FACTURA 2.128,15"
+  sources: [{file: 02-es-suministros-lucerna.tif, page: 1}]
   lang: es
   kind: fact
 
 - id: fr-invoice-number
-  question: "Quel est le numéro de la facture suisse émise en français ?"
-  answer: "Le numéro de facture est 10006198."
-  evidence: "10006198"
-  sources: [{file: 05French_CH01_MissingVend.tif, page: 1}]
+  question: "Quel est le numéro de la facture d'Atelier Proseware ?"
+  answer: "Le numéro de facture est 20460913."
+  evidence: "Facture N° 20460913"
+  sources: [{file: 03-fr-ch-atelier-proseware.tif, page: 1}]
   lang: fr
   kind: fact
 
 - id: fr-total
   question: "What is the total amount including VAT on the French-language Swiss invoice?"
-  answer: "The total including VAT is CHF 21 950,40."
-  evidence: "Montant Total TTC CHF | 21 950,40"
-  sources: [{file: 05French_CH01_MissingVend.tif, page: 1}]
+  answer: "The total including VAT is CHF 8 539,90."
+  evidence: "8 539,90"
+  sources: [{file: 03-fr-ch-atelier-proseware.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: de-email
   question: "Wie lautet die E-Mail-Adresse des Rechnungsstellers auf der deutschen Rechnung?"
-  answer: "Die E-Mail-Adresse lautet info@egg-marburg.de."
-  evidence: "info@egg-marburg.de"
-  sources: [{file: 08German_DE01_OCRDateErrorBank1.tif, page: 1}]
+  answer: "Die E-Mail-Adresse lautet rechnung@woodgrove-elektro.example."
+  evidence: "rechnung@woodgrove-elektro.example"
+  sources: [{file: 04-de-woodgrove-elektro.tif, page: 1}]
   lang: de
   kind: fact
 
 - id: gr-total
   question: "What is the total amount due on the Greek invoice?"
-  answer: "The total amount is 365.06 EUR."
-  evidence: "365.06 €"
-  sources: [{file: 21Greek_GR01_InvoiceNo.tif, page: 1}]
+  answer: "The total amount is 367,54 EUR."
+  evidence: "Σvoλo 367,54 €"
+  sources: [{file: 05-el-litware-hellas.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: nl-invoice-number
   question: "Wat is het factuurnummer van de Nederlandse factuur van de autoverhuurder?"
-  answer: "Het factuurnummer is 698650-01."
-  evidence: "698650-01"
-  sources: [{file: 22Dutch_NL01_NonVATComp1.tif, page: 1}]
+  answer: "Het factuurnummer is 731204-01."
+  evidence: "Factuurnummer 731204-01"
+  sources: [{file: 06-nl-wingtip-autoverhuur.tif, page: 1}]
   lang: nl
   kind: fact
 
 - id: nl-total
   question: "What is the total including VAT on the Dutch car rental invoice?"
-  answer: "The total including VAT is 185,13 EUR."
-  evidence: "153,00 32,13 185,13"
-  sources: [{file: 22Dutch_NL01_NonVATComp1.tif, page: 1}]
+  answer: "The total including VAT is 221,43 EUR."
+  evidence: "221,43"
+  sources: [{file: 06-nl-wingtip-autoverhuur.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: se-total
   question: "What is the amount to pay on the Swedish invoice?"
-  answer: "The amount to pay is 6 459,00 SEK."
-  evidence: "Summa att betala 6 459,00 SEK"
-  sources: [{file: 24Swedish_DE01_STP.tif, page: 1}]
+  answer: "The amount to pay is 6 380,00 SEK."
+  evidence: "6 380,00 SEK"
+  sources: [{file: 07-sv-nordvind-kyla.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: se-vendor
-  question: "Which company issued the Swedish invoice for the cooling plant repair?"
-  answer: "The invoice was issued by moln Sverige AB."
-  evidence: "moln Sverige AB"
-  sources: [{file: 24Swedish_DE01_STP.tif, page: 1}]
+  question: "Which company issued the Swedish invoice for the cooling unit repair?"
+  answer: "The invoice was issued by Nordvind Kyla AB."
+  evidence: "Nordvind Kyla AB"
+  sources: [{file: 07-sv-nordvind-kyla.tif, page: 1}]
   lang: en
   kind: fact
 
-- id: cz-invoice-number
-  question: "What is the invoice number of the barcode printer repair invoice from Czestochowa?"
-  answer: "The invoice number is FA/62/2010/SER."
-  evidence: "Faktura VAT nr FA/62/2010/SER"
-  sources: [{file: 27Czech_PL01_STP.tif, page: 1}]
+- id: pl-repair-invoice-number
+  question: "What is the invoice number of the barcode printer repair invoice from Częstochowa?"
+  answer: "The invoice number is FS/118/2026."
+  evidence: "Faktura VAT nr FS/118/2026"
+  sources: [{file: 08-pl-serwis-fabrikam.tif, page: 1}]
   lang: en
   kind: fact
 
-- id: cz-total
+- id: pl-repair-total
   question: "What is the total to pay on the barcode printer repair invoice?"
-  answer: "The total to pay is 780,80 PLN."
-  evidence: "780,80 PLN"
-  sources: [{file: 27Czech_PL01_STP.tif, page: 1}]
+  answer: "The total to pay is 873,30 PLN."
+  evidence: "873,30 PLN"
+  sources: [{file: 08-pl-serwis-fabrikam.tif, page: 1}]
   lang: en
   kind: fact
 
-- id: pl-total
+- id: pl-bags-total
   question: "What is the total to pay on the Polish vacuum cleaner bags invoice?"
-  answer: "The total to pay is 1 317,60 PLN."
-  evidence: "1 317,60PLN"
-  sources: [{file: 28Polish_PL01_STP.tif, page: 1}]
+  answer: "The total to pay is 1 808,10 PLN."
+  evidence: "1 808,10 PLN"
+  sources: [{file: 09-pl-adventure-works.tif, page: 1}]
   lang: en
   kind: fact
 
-- id: pl-po
+- id: pl-bags-po
   question: "What order number is referenced on the Polish invoice for vacuum cleaner bags?"
-  answer: "The order number is 4500614381."
-  evidence: "ZAMÓWIENIE NR.4500614381"
-  sources: [{file: 28Polish_PL01_STP.tif, page: 1}]
+  answer: "The order number is 4500718840."
+  evidence: "ZAMÓWIENIE NR. 4500718840"
+  sources: [{file: 09-pl-adventure-works.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: en-invoice-date
-  question: "What is the invoice date on invoice 15404052 from Tail Ltd?"
-  answer: "The invoice date is 20200107 (7 January 2020)."
-  evidence: "Invoice date 20200107"
-  sources: [{file: 03English_DE01_STP.tif, page: 1}]
+  question: "What is the invoice date on invoice 58210447 from Tailspin Parts Ltd?"
+  answer: "The invoice date is 2026-03-04 (4 March 2026)."
+  evidence: "Invoice date 2026-03-04"
+  sources: [{file: 01-en-tailspin-parts.tif, page: 1}]
   lang: en
   kind: fact
 
-- id: cz-invoice-date
-  question: "On what date was the barcode printer repair invoice from Czestochowa issued?"
-  answer: "The invoice was issued on 2020-01-19."
-  evidence: "Data wystawienia: 2020-01-19"
-  sources: [{file: 27Czech_PL01_STP.tif, page: 1}]
+- id: pl-repair-invoice-date
+  question: "On what date was the barcode printer repair invoice from Częstochowa issued?"
+  answer: "The invoice was issued on 2026-02-17."
+  evidence: "Data wystawienia: 2026-02-17"
+  sources: [{file: 08-pl-serwis-fabrikam.tif, page: 1}]
   lang: en
   kind: fact
 
 - id: au-vendor
   question: "Which company issued the Australian tax invoice?"
-  answer: "The invoice was issued by HF Industries Pty Ltd."
-  evidence: "HF Industries Pty Ltd"
-  sources: [{file: 30Australian_AU01_STP.pdf, page: 1}]
+  answer: "The invoice was issued by Northwind Industries Pty Ltd."
+  evidence: "Northwind Industries Pty Ltd"
+  sources: [{file: 10-en-au-northwind-industries.pdf, page: 1}]
   lang: en
   kind: fact
 
-- id: x-eur-invoices
-  question: "Which invoices state the currency code EUR explicitly in their text?"
-  answer: "The Spanish invoice from Ken el perro (IMPORTE EUR) and the Dutch car rental invoice (Factuurtotaal in EUR)."
+- id: x-chf-aud-totals
+  question: "Which invoices are in Swiss francs (CHF) or Australian dollars (AUD), and what are their totals?"
+  answer: "The Atelier Proseware invoice totals CHF 8 539,90 and the Northwind Industries tax invoice totals AUD 2,915.00."
   sources:
-    - {file: 04Spanish_ES01_STP.tif, page: 1}
-    - {file: 22Dutch_NL01_NonVATComp1.tif, page: 1}
+    - {file: 03-fr-ch-atelier-proseware.tif, page: 1}
+    - {file: 10-en-au-northwind-industries.pdf, page: 1}
   lang: en
   kind: cross_doc
 
 - id: x-pln-invoices
   question: "Which invoices are denominated in Polish zloty (PLN), and what are their totals?"
-  answer: "The Czestochowa barcode printer repair invoice FA/62/2010/SER is 780,80 PLN and the Polish vacuum cleaner bags invoice 184/2810 is 1 317,60 PLN."
+  answer: "The Częstochowa barcode printer repair invoice FS/118/2026 is 873,30 PLN and the vacuum cleaner bags invoice 211/02/2026 is 1 808,10 PLN."
   sources:
-    - {file: 27Czech_PL01_STP.tif, page: 1}
-    - {file: 28Polish_PL01_STP.tif, page: 1}
+    - {file: 08-pl-serwis-fabrikam.tif, page: 1}
+    - {file: 09-pl-adventure-works.tif, page: 1}
   lang: en
   kind: cross_doc
 
 - id: x-freiburg-customer
-  question: "Which invoices are addressed to Hyland Software at Lindenmattenstr. 33a in Freiburg?"
-  answer: "The English (Tail Ltd), German (EGG Marburg) and Swedish (moln Sverige AB) invoices."
+  question: "Which invoices are addressed to Contoso Analytics GmbH at Kaiser-Joseph-Straße 210 in Freiburg?"
+  answer: "The English (Tailspin Parts Ltd), German (Woodgrove Elektrotechnik GmbH) and Swedish (Nordvind Kyla AB) invoices."
   sources:
-    - {file: 03English_DE01_STP.tif, page: 1}
-    - {file: 08German_DE01_OCRDateErrorBank1.tif, page: 1}
-    - {file: 24Swedish_DE01_STP.tif, page: 1}
+    - {file: 01-en-tailspin-parts.tif, page: 1}
+    - {file: 04-de-woodgrove-elektro.tif, page: 1}
+    - {file: 07-sv-nordvind-kyla.tif, page: 1}
   lang: en
   kind: cross_doc
 
 - id: x-order-numbers
   question: "What are the order numbers on the two invoices issued by Polish suppliers?"
-  answer: "The barcode printer repair invoice references order number 4500000085 and the vacuum cleaner bags invoice references order number 4500614381."
+  answer: "The barcode printer repair invoice references order number 4500002231 and the vacuum cleaner bags invoice references order number 4500718840."
   sources:
-    - {file: 27Czech_PL01_STP.tif, page: 1}
-    - {file: 28Polish_PL01_STP.tif, page: 1}
+    - {file: 08-pl-serwis-fabrikam.tif, page: 1}
+    - {file: 09-pl-adventure-works.tif, page: 1}
   lang: en
   kind: cross_doc
 
 - id: x-vat-rates
   question: "What VAT rate is applied on the Dutch invoice and on the Swedish invoice?"
-  answer: "The Dutch invoice applies 21% VAT and the Swedish invoice applies 0% VAT."
+  answer: "The Dutch invoice applies 21% VAT and the Swedish invoice applies 0% VAT (reverse charge)."
   sources:
-    - {file: 22Dutch_NL01_NonVATComp1.tif, page: 1}
-    - {file: 24Swedish_DE01_STP.tif, page: 1}
+    - {file: 06-nl-wingtip-autoverhuur.tif, page: 1}
+    - {file: 07-sv-nordvind-kyla.tif, page: 1}
   lang: en
   kind: cross_doc
 
 - id: na-shipment-weight
-  question: "What is the total shipment weight stated on the English invoice from Tail Ltd?"
+  question: "What is the total shipment weight stated on the English invoice from Tailspin Parts Ltd?"
   answer: "I don't have enough information in the indexed content to answer that."
   sources: []
   lang: en
@@ -219,7 +219,7 @@
   kind: unanswerable
 
 - id: na-tracking-number
-  question: "What is the delivery tracking number on the Swedish invoice for the cooling plant repair?"
+  question: "What is the delivery tracking number on the Swedish invoice for the cooling unit repair?"
   answer: "I don't have enough information in the indexed content to answer that."
   sources: []
   lang: en

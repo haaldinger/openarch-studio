@@ -18,8 +18,9 @@ Prerequisites:
 - Ollama runs on the host (not only inside Compose) with the grader and embedding models pulled:
   `ollama pull qwen3` and `ollama pull nomic-embed-text`. Ragas calls it at
   `STUDIO_EVAL_JUDGE_BASE_URL`.
-- The sample documents are in `sample_images/` at the OpenArch repo root (override with
-  `STUDIO_EVAL_SAMPLES_DIR`).
+- The sample documents are the ten synthetic invoices in `samples/` (override with
+  `STUDIO_EVAL_SAMPLES_DIR`). Every company, address and number in them is invented;
+  `python3 generate_samples.py` rebuilds them.
 
 ## Usage
 
@@ -64,7 +65,7 @@ Results in `eval/results/` are git-ignored. Committed reference runs go in `eval
 | `STUDIO_EVAL_JUDGE_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible endpoint serving the grader and embedding models. |
 | `STUDIO_EVAL_JUDGE_MODEL` | `qwen3` | Grader model for the Ragas metrics. |
 | `STUDIO_EVAL_EMBED_MODEL` | `nomic-embed-text` | Embedding model for `answer_relevancy`. |
-| `STUDIO_EVAL_SAMPLES_DIR` | `../../../sample_images` (relative to `eval/`) | Sample documents uploaded to the corpus. |
+| `STUDIO_EVAL_SAMPLES_DIR` | `samples` (in `eval/`) | Sample documents uploaded to the corpus. |
 
 ## Golden set
 

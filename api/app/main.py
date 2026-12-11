@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 from .access import router as access_router
+from .admin import router as admin_router
 from .auth import SessionStore
 from .baseline import require_extensions
 from .config import Settings, get_settings
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(library_router)
     app.include_router(versions_router)
+    app.include_router(admin_router)
     app.include_router(access_router)
     app.include_router(demo_setup_router)
     app.include_router(capabilities_router)

@@ -41,6 +41,8 @@ Retrying or re-enriching a document replaces its embeddings rather than adding a
 | OpenSearch indexing | Citations & retrieval trace |
 | REST / OpenAPI contract | Same-origin, memory-only session gateway |
 | Terms aggregation (`/api/query/termsAggregation`) | Click-to-refine facets on HXQL results |
+| Content model, vocabularies, security policies | Admin page (read the model; manage vocabularies if you are an administrator) |
+| Chunked uploads (`/api/upload`) | Large files go to OpenArch chunk by chunk, with upload progress in the Library |
 | Check-in, restore and copy | Version history tab, Copy action; restore re-indexes the document for search |
 
 The in-app **Capability map** (`/capabilities`) is the live version of this table. Studio never

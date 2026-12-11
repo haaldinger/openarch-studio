@@ -103,6 +103,7 @@ export function LibraryPage({ baselineMode = false }: { baselineMode?: boolean }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<{ name: string; fraction: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -152,7 +153,10 @@ export function LibraryPage({ baselineMode = false }: { baselineMode?: boolean }
     setError(null);
     try {
       for (const file of Array.from(files)) {
-        await uploadDocument(file, atRoot ? undefined : current.id, access);
+        setProgress({ name: file.name, fraction: 0 });
+        await uploadDocument(file, atRoot ? undefined : current.id, access, (fraction) =>
+          setProgress({ name: file.name, fraction }),
+        );
       }
       setUploadAccess(SAME_AS_FOLDER);
       refresh();
@@ -160,6 +164,7 @@ export function LibraryPage({ baselineMode = false }: { baselineMode?: boolean }
       setError(err instanceof ApiError ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   }
 
@@ -284,7 +289,16 @@ export function LibraryPage({ baselineMode = false }: { baselineMode?: boolean }
 
       <AccessChoice value={uploadAccess} onChange={setUploadAccess} />
 
-      {uploading && <p className="muted inline-status">Uploading &amp; storing in OpenArch…</p>}
+      {uploading && progress && progress.fraction > 0 && progress.fraction < 1 ? (
+        <div className="upload-progress" role="status">
+          <span>
+            Uploading {progress.name} — {Math.round(progress.fraction * 100)}%
+          </span>
+          <progress value={progress.fraction} max={1} aria-label={`Uploading ${progress.name}`} />
+        </div>
+      ) : (
+        uploading && <p className="muted inline-status">Uploading &amp; storing in OpenArch…</p>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}

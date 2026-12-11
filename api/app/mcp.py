@@ -30,7 +30,12 @@ ALLOWED = {
     "query": {"query", "limit", "offset"},
     "documents_get": {"id_or_path"},
     "documents_list": {"folder", "limit", "offset"},
+    "config_whoami": set(),
+    "documents_create": {"parent", "title", "name", "description", "type"},
+    "documents_update": {"document", "title", "description"},
 }
+# These change data as the caller; OpenArch still enforces that caller's permissions.
+WRITE_TOOLS = {"documents_create", "documents_update"}
 
 
 class ToolRequest(BaseModel):
@@ -43,10 +48,23 @@ class CompareRequest(ToolRequest):
     personas: list[str] = Field(min_length=2, max_length=2)
 
 
-def prepare_arguments(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def prepare_arguments(tool: str, arguments: dict[str, Any], *, allow_write: bool = True) -> dict[str, Any]:
     if tool not in ALLOWED or set(arguments) - ALLOWED[tool]:
         raise HTTPException(422, "Tool or arguments not enabled in Studio")
+    if tool in WRITE_TOOLS and not allow_write:
+        raise HTTPException(422, "Comparing personas is limited to read-only tools")
     prepared = dict(arguments)
+    if tool == "documents_create" and not (prepared.get("parent") and prepared.get("title")):
+        raise HTTPException(422, "A parent folder and a title are required")
+    if tool == "documents_update" and not (prepared.get("document") and {"title", "description"} & set(prepared)):
+        raise HTTPException(422, "A document and a new title or description are required")
+    if tool == "documents_create":
+        prepared.setdefault("type", "SysFile")
+        if prepared["type"] not in {"SysFile", "SysFolder"}:
+            raise HTTPException(422, "Only files and folders can be created")
+    for key in ("title", "name", "description"):
+        if key in prepared and (not isinstance(prepared[key], str) or len(prepared[key]) > 512):
+            raise HTTPException(422, "Text values must be strings of at most 512 characters")
     if tool == "documents_get" and "id_or_path" not in prepared:
         raise HTTPException(422, "A document path or UUID is required")
     if tool in {"query", "documents_list"}:
@@ -60,7 +78,7 @@ def prepare_arguments(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
         query = prepared.get("query")
         if not isinstance(query, str) or len(query) > 4096 or not re.match(r"^\s*SELECT\b", query, re.I) or ";" in query:
             raise HTTPException(422, "Enter one read-only SELECT query")
-    for key in ("folder", "id_or_path"):
+    for key in ("folder", "id_or_path", "parent", "document"):
         if key in prepared:
             value = prepared[key]
             if not isinstance(value, str) or len(value) > 256 or not (
@@ -68,6 +86,16 @@ def prepare_arguments(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
             ):
                 raise HTTPException(422, "Use an absolute document path or UUID")
     return prepared
+
+
+def refusal_text(cli_output: str) -> str:
+    """The reason OpenArch gave, from the CLI's JSON error; a generic line if it isn't there."""
+    try:
+        error = json.loads(cli_output[cli_output.index("{"):])["error"]
+        message = error["message"]
+        return f"{message} — {error['hint']}" if error.get("hint") else message
+    except (ValueError, KeyError, TypeError):
+        return "OpenArch rejected the tool request; check access and connection."
 
 
 def document_ids(data: Any) -> list[str]:
@@ -174,7 +202,7 @@ class MCPService:
                             result = await session.call_tool(tool_name, arguments)
                             text = "\n".join(item.text for item in result.content if item.type == "text")
                             if result.isError:
-                                return {"caller": credentials.username, "tool": tool_name, "arguments": redact(arguments, credentials), "outcome": "error", "data": None, "text": "OpenArch rejected the tool request; check access and connection.", "documentIds": [], "truncated": False, "durationMs": round((time.monotonic() - started) * 1000)}
+                                return {"caller": credentials.username, "tool": tool_name, "arguments": redact(arguments, credentials), "outcome": "error", "data": None, "text": redact(refusal_text(text), credentials), "documentIds": [], "truncated": False, "durationMs": round((time.monotonic() - started) * 1000)}
                             data = result.structuredContent
                             if data is None:
                                 try:
@@ -229,7 +257,7 @@ async def run_tool(body: ToolRequest, request: Request, credentials: Credentials
 
 @router.post("/compare")
 async def compare_tools(body: CompareRequest, request: Request, demo: DemoUsers = Depends(require_demo_admin), session=Depends(current_session)) -> dict[str, Any]:
-    prepare_arguments(body.tool, body.arguments)
+    prepare_arguments(body.tool, body.arguments, allow_write=False)
     credentials = [persona_credentials(demo, username, session.origin) for username in body.personas]
 
     async def compare() -> dict[str, Any]:

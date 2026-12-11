@@ -179,3 +179,47 @@ def test_real_mcp_compare_keeps_persona_credentials_separate_and_observes_revoke
         backend.shutdown()
         backend.server_close()
         thread.join()
+
+@pytest.mark.parametrize(
+    "tool, arguments",
+    [
+        ("documents_create", {}),
+        ("documents_create", {"parent": "/", "name": "no-title"}),
+        ("documents_create", {"parent": "not-a-path", "title": "x"}),
+        ("documents_create", {"parent": "/", "title": "x", "file": "/etc/passwd"}),
+        ("documents_update", {"document": "/a"}),
+        ("documents_update", {"title": "x"}),
+        ("documents_update", {"document": "/a", "title": "x", "file": "/etc/passwd"}),
+    ],
+)
+def test_write_tools_reject_missing_or_unsafe_arguments(tool: str, arguments: dict) -> None:
+    with pytest.raises(HTTPException) as error:
+        mcp_module.prepare_arguments(tool, arguments)
+    assert error.value.status_code == 422
+
+
+def test_write_tools_accept_a_minimal_valid_request_and_stay_out_of_comparisons() -> None:
+    create = {"parent": "/Demo · Sales", "title": "Note from an agent"}
+    assert mcp_module.prepare_arguments("documents_create", create) == {**create, "type": "SysFile"}
+    update = {"document": "11111111-1111-1111-1111-111111111111", "title": "Renamed"}
+    assert mcp_module.prepare_arguments("documents_update", update) == update
+    for tool, arguments in (("documents_create", create), ("documents_update", update)):
+        with pytest.raises(HTTPException) as error:
+            mcp_module.prepare_arguments(tool, arguments, allow_write=False)
+        assert error.value.status_code == 422
+    assert mcp_module.prepare_arguments("config_whoami", {}, allow_write=False) == {}
+
+
+def test_create_defaults_to_a_file_and_only_allows_files_and_folders() -> None:
+    prepared = mcp_module.prepare_arguments("documents_create", {"parent": "/", "title": "x"})
+    assert prepared["type"] == "SysFile"
+    assert mcp_module.prepare_arguments("documents_create", {"parent": "/", "title": "x", "type": "SysFolder"})["type"] == "SysFolder"
+    with pytest.raises(HTTPException) as error:
+        mcp_module.prepare_arguments("documents_create", {"parent": "/", "title": "x", "type": "SysRoot"})
+    assert error.value.status_code == 422
+
+
+def test_refusals_show_what_openarch_said_not_a_generic_message() -> None:
+    cli_error = 'exit code 5 (remote)\n{\n  "error": {\n    "code": "remote",\n    "message": "Privilege \'CreateChild\' is not granted to \'sam\'",\n    "hint": "Ask an administrator."\n  }\n}'
+    assert mcp_module.refusal_text(cli_error) == "Privilege 'CreateChild' is not granted to 'sam' — Ask an administrator."
+    assert mcp_module.refusal_text("not json at all").startswith("OpenArch rejected the tool request")

@@ -8,6 +8,7 @@ import {
   Share2,
   HelpCircle,
   Cable,
+  Settings2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -30,6 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/agents", label: "Agents", icon: Cable, hint: "MCP connections & tools", ext: true },
   { path: "/documents", label: "Documents", icon: FileStack, hint: "Inspect records" },
   { path: "/activity", label: "Activity", icon: Activity, hint: "Enrichment jobs", ext: true },
+  { path: "/admin", label: "Admin", icon: Settings2, hint: "Model & vocabularies" },
   { path: "/capabilities", label: "Capabilities", icon: Layers, hint: "Native vs added" },
   { path: "/help", label: "Help", icon: HelpCircle, hint: "How Studio works" },
 ];

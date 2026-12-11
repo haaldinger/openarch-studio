@@ -47,6 +47,9 @@ class OpenArchUnavailable(OpenArchError):
     """OpenArch could not be reached, or returned a server error."""
 
 
+UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024
+
+
 class OpenArchClient:
     def __init__(
         self,
@@ -120,6 +123,13 @@ class OpenArchClient:
             return []
         return response.json().get("aggregationsBuckets", [])
 
+    async def request_json(self, method: str, path: str, **kwargs: Any) -> Any:
+        """One OpenArch call returning its JSON body (None when empty); refusals raise OpenArchRejected."""
+        response = await self._request(method, path, **kwargs)
+        if response.status_code >= 400:
+            raise self._rejection(response)
+        return response.json() if response.content else None
+
     @staticmethod
     def _rejection(response: httpx.Response) -> OpenArchRejected:
         try:
@@ -181,17 +191,36 @@ class OpenArchClient:
             "POST", f"/api/documents/{doc_id}/move", json={"targetParentId": target_parent_id}
         )
 
-    async def upload_binary(self, filename: str, mime_type: str, content: bytes) -> str:
-        """Stream a binary into OpenArch's upload area; return its upload id."""
-        params = {"fileName": filename, "mimeType": mime_type}
-        response = await self._request(
-            "POST",
-            "/api/upload",
-            params=params,
-            content=content,
-            headers={"Content-Type": mime_type},
-        )
-        return response.json()["id"]
+    async def upload_binary(
+        self, filename: str, mime_type: str, content: bytes, *, chunk_size: int = UPLOAD_CHUNK_BYTES
+    ) -> str:
+        """Stream a binary into OpenArch's upload area; return its upload id.
+
+        Anything larger than one chunk goes up chunk by chunk, so a big file never has to
+        fit in a single request.
+        """
+        params: dict[str, Any] = {"fileName": filename, "mimeType": mime_type}
+        if len(content) <= chunk_size:
+            response = await self._request(
+                "POST", "/api/upload", params=params, content=content, headers={"Content-Type": mime_type}
+            )
+            return response.json()["id"]
+
+        count = -(-len(content) // chunk_size)
+        upload_id: str | None = None
+        for index in range(count):
+            chunk = content[index * chunk_size : (index + 1) * chunk_size]
+            chunk_params = {**params, "chunked": "true", "chunkIndex": index, "chunkCount": count}
+            if upload_id:
+                chunk_params["id"] = upload_id
+            response = await self._request(
+                "POST", "/api/upload", params=chunk_params, content=chunk, headers={"Content-Type": mime_type}
+            )
+            if response.status_code >= 400:
+                raise self._rejection(response)
+            upload_id = response.json()["id"]
+        assert upload_id is not None
+        return upload_id
 
     async def get_effective_acl(
         self, doc_id: str, user_ids: list[str] | None = None

@@ -61,6 +61,9 @@ export function AgentsPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const enabledTools = connection?.tools.filter((tool) => tool.enabled) ?? [];
   const selected = enabledTools.find((tool) => tool.name === toolName);
+  // Tools that change data run as one caller only; comparing personas would write twice.
+  const writesData = toolName === "documents_create" || toolName === "documents_update";
+  const comparing = compare && !writesData;
 
   useEffect(() => {
     controller.current?.abort();
@@ -110,7 +113,7 @@ export function AgentsPage() {
     setResults([]);
     setComparison(null);
     try {
-      const result = await runMCPTool(toolName, args, abort.signal, compare && session.demoAdmin ? identities : undefined);
+      const result = await runMCPTool(toolName, args, abort.signal, comparing && session.demoAdmin ? identities : undefined);
       if (abort.signal.aborted) return;
       if ("results" in result) { setResults(result.results); setComparison(result); }
       else setResults([result]);
@@ -147,7 +150,7 @@ export function AgentsPage() {
           {Object.entries(selected?.schema?.properties ?? {}).map(([key, property]) => <label className="mcp-field" key={key}>{key}
             {key === "query" ? <textarea aria-label={key} value={String(args[key] ?? "")} maxLength={4096} disabled={busy} required onChange={(event) => setArgs({ ...args, [key]: event.target.value })} /> : <input aria-label={key} type={property.type === "integer" ? "number" : "text"} value={String(args[key] ?? "")} min={property.minimum} max={property.maximum} maxLength={256} disabled={busy} required={selected?.schema?.required?.includes(key)} onChange={(event) => setArgs({ ...args, [key]: property.type === "integer" ? Number(event.target.value) : event.target.value })} />}
           </label>)}
-          {session.demoAdmin && <div className="mcp-compare-controls"><label><input type="checkbox" checked={compare} disabled={busy} onChange={(event) => { setCompare(event.target.checked); setResults([]); setComparison(null); }} /> Compare personas</label>{compare && identities.map((identity, index) => <button key={index} type="button" className="btn-secondary" disabled={busy} onClick={() => setPersonaSide(index)}>{identity}<ChevronDown size={16} /></button>)}</div>}
+          {session.demoAdmin && <div className="mcp-compare-controls"><label><input type="checkbox" checked={comparing} disabled={busy || writesData} onChange={(event) => { setCompare(event.target.checked); setResults([]); setComparison(null); }} /> Compare personas</label>{writesData && <span className="muted"> Writes run as one persona.</span>}{comparing && identities.map((identity, index) => <button key={index} type="button" className="btn-secondary" disabled={busy} onClick={() => setPersonaSide(index)}>{identity}<ChevronDown size={16} /></button>)}</div>}
           <div className="mcp-run-actions"><button className="btn-primary" type="submit" disabled={busy || !selected}><Play size={16} /> {busy ? "Running" : "Run"}</button>{busy && <button className="btn-secondary" type="button" onClick={cancel}><Square size={16} /> Cancel</button>}</div>
         </form>
         {comparison && (comparison.complete ? <div className="mcp-comparison-summary"><span>Left page only: {comparison.onlyLeft.length}</span><span>Shared on these pages: {comparison.both.length}</span><span>Right page only: {comparison.onlyRight.length}</span></div> : <p role="status" className="form-error">Comparison incomplete. Reduce the page size or resolve the failed request and re-run.</p>)}

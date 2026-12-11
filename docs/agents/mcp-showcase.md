@@ -4,7 +4,8 @@
 
 Studio's Agents page launches the released OpenArch CLI 0.15.0 over stdio through
 the official Python MCP SDK. It is a real MCP client, not a simulated trace.
-Only `api_ping`, `version`, `query`, `documents_get`, and `documents_list` are
+Only `api_ping`, `version`, `config_whoami`, `query`, `documents_get`, `documents_list`, `documents_create` and
+`documents_update` are
 enabled. The server may advertise other tools; Studio refuses to execute them.
 Caller credentials remain in memory and a short-lived child environment.
 
@@ -134,3 +135,10 @@ explicitly before comparing results across clients.
 - During setup, Docker build storage became read-only while the Mac data volume
   was 99% full. Docker Desktop restart recovered it without data pruning. Free
   disk space outside this task before large builds or model downloads.
+## Write tools
+
+`documents_create` (a file or folder under a parent) and `documents_update` (a new title or description) change
+data, so they are deliberately narrow: no `--file`, no URL or credential overrides, and they run as exactly one
+signed-in identity. Persona comparison is refused for them (it would write twice). OpenArch still decides: as an
+administrator a create succeeds; as a read-only persona the refusal shows OpenArch's own reason, for example
+`Privilege 'CreateChild' is not granted`.

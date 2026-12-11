@@ -47,6 +47,34 @@ async def test_embedded_document_listing_excludes_saved_versions() -> None:
 
 
 @respx.mock
+async def test_small_uploads_stay_a_single_request() -> None:
+    route = respx.post("http://openarch.test/api/upload").mock(return_value=httpx.Response(201, json={"id": "u1"}))
+    assert await make_client().upload_binary("a.txt", "text/plain", b"hello") == "u1"
+    assert route.call_count == 1
+    assert "chunked" not in route.calls.last.request.url.params
+
+
+@respx.mock
+async def test_large_uploads_are_sent_in_chunks_that_reassemble_in_order() -> None:
+    seen: list[httpx.Request] = []
+
+    def accept(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        done = int(request.url.params["chunkIndex"]) == int(request.url.params["chunkCount"]) - 1
+        return httpx.Response(201 if done else 202, json={"id": "u9"})
+
+    respx.post("http://openarch.test/api/upload").mock(side_effect=accept)
+
+    upload_id = await make_client().upload_binary("big.bin", "application/octet-stream", b"0123456789", chunk_size=4)
+
+    assert upload_id == "u9"
+    assert [(r.url.params["chunkIndex"], r.url.params["chunkCount"]) for r in seen] == [("0", "3"), ("1", "3"), ("2", "3")]
+    assert [r.read() for r in seen] == [b"0123", b"4567", b"89"]
+    assert "id" not in seen[0].url.params  # the first chunk creates the upload
+    assert all(r.url.params["id"] == "u9" and r.url.params["chunked"] == "true" for r in seen[1:])
+
+
+@respx.mock
 async def test_authenticate_returns_username_on_200() -> None:
     respx.get(ROOT).mock(return_value=httpx.Response(200, json={"sys_id": "root"}))
     assert await make_client().authenticate() == "admin"

@@ -229,6 +229,60 @@ export function moveDocument(id: string, targetParentId: string): Promise<{ ok: 
   });
 }
 
+export interface ModelType {
+  name: string;
+  extends: string | null;
+  mixins: string[];
+  fields: { name: string; type: string }[];
+}
+
+export interface ContentModel {
+  version: number | null;
+  types: ModelType[];
+  mixins: { name: string; schemas: string[] }[];
+}
+
+export const getContentModel = () => apiFetch<ContentModel>("/api/admin/model");
+
+export const getPolicies = () =>
+  apiFetch<{ version: number | null; policies: { name: string }[] }>("/api/admin/policies");
+
+export async function listVocabularies(): Promise<string[]> {
+  const r = await apiFetch<{ vocabularies: { id: string }[] }>("/api/admin/vocabularies");
+  return r.vocabularies.map((v) => v.id);
+}
+
+export function createVocabulary(id: string, label?: string): Promise<{ id: string }> {
+  return apiFetch("/api/admin/vocabularies", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, label }),
+  });
+}
+
+export function deleteVocabulary(id: string): Promise<void> {
+  return apiFetch(`/api/admin/vocabularies/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export async function listVocabularyEntries(id: string): Promise<{ key: string; label: string | null }[]> {
+  const r = await apiFetch<{ entries: { key: string; label: string | null }[] }>(
+    `/api/admin/vocabularies/${encodeURIComponent(id)}`,
+  );
+  return r.entries;
+}
+
+export function addVocabularyEntry(id: string, key: string, label: string): Promise<{ key: string }> {
+  return apiFetch(`/api/admin/vocabularies/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, label }),
+  });
+}
+
+export function deleteVocabularyEntry(id: string, key: string): Promise<void> {
+  return apiFetch(`/api/admin/vocabularies/${encodeURIComponent(id)}/${encodeURIComponent(key)}`, { method: "DELETE" });
+}
+
 export function copyDocument(
   id: string,
   targetParentId: string,
@@ -280,16 +334,49 @@ export async function listFolders(): Promise<{ id: string; title: string | null 
     .map((x) => ({ id: x.id as string, title: x.title ?? null }));
 }
 
+/** Files at least this big report upload progress; smaller ones finish too fast to matter. */
+export const PROGRESS_FROM_BYTES = 1024 * 1024;
+
 export function uploadDocument(
   file: File,
   parentId?: string,
   access?: RuleInput[],
+  onProgress?: (fraction: number) => void,
 ): Promise<DocumentDetail> {
   const form = new FormData();
   form.append("file", file);
   if (access?.length) form.append("access", JSON.stringify(access));
-  const q = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
-  return apiFetch<DocumentDetail>(`/api/documents${q}`, { method: "POST", body: form });
+  const path = `/api/documents${parentId ? `?parentId=${encodeURIComponent(parentId)}` : ""}`;
+  if (onProgress && file.size >= PROGRESS_FROM_BYTES) return uploadWithProgress(path, form, onProgress);
+  return apiFetch<DocumentDetail>(path, { method: "POST", body: form });
+}
+
+// fetch cannot report upload progress, so large files go through XMLHttpRequest.
+function uploadWithProgress(
+  path: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<DocumentDetail> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    xhr.onload = () => {
+      let body: { detail?: string } | null = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as DocumentDetail);
+      else reject(new ApiError(xhr.status, body?.detail ?? xhr.statusText));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Upload failed."));
+    xhr.send(form);
+  });
 }
 
 /** Same-origin URL for streaming a document's binary (used by preview/download). */

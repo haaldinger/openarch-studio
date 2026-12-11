@@ -609,6 +609,93 @@ code {
   font-size: 0.85rem;
 }
 
+/* ── Upload progress ─────────────────────────────────────────────── */
+.upload-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  font-size: 0.85rem;
+}
+.upload-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--studio);
+}
+
+/* ── Admin ───────────────────────────────────────────────────────── */
+.model-row {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.model-row:hover {
+  background: var(--studio-bg);
+}
+.versions > li {
+  border-bottom: 1px solid var(--line);
+}
+.versions > li:last-child {
+  border-bottom: none;
+}
+.versions > li > .version-row {
+  padding: 0 14px 0 0;
+  border-bottom: none;
+}
+.model-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 4px 18px;
+  margin: 0;
+  padding: 6px 14px 14px 58px;
+  font-size: 0.82rem;
+}
+.model-fields div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.model-fields dt {
+  font-family: ui-monospace, monospace;
+}
+.model-fields dd {
+  margin: 0;
+  color: var(--ink-faint);
+}
+.admin-form {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+}
+.admin-form input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font: inherit;
+  background: #fff;
+}
+.vocab-entries {
+  padding: 4px 14px 14px;
+}
+.vocab-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0;
+}
+.vocab-entry span {
+  flex: 1;
+}
+
 /* ── Result facets ───────────────────────────────────────────────── */
 .facets {
   display: flex;

@@ -73,8 +73,8 @@ def _quote_ids(ids: list[str]) -> str:
     return ",".join(f"'{re.sub(r'[^A-Za-z0-9-]', '', doc_id)}'" for doc_id in ids)
 
 
-async def _lookup_titles(client: OpenArchClient, ids: list[str]) -> dict[str, str | None]:
-    """Titles for document ids in one ACL-checked query; empty if OpenArch can't answer."""
+async def _lookup_documents(client: OpenArchClient, ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Summaries for document ids in one ACL-checked query; empty if OpenArch can't answer."""
     if not ids:
         return {}
     try:
@@ -83,18 +83,19 @@ async def _lookup_titles(client: OpenArchClient, ids: list[str]) -> dict[str, st
         )
     except (OpenArchForbidden, OpenArchNotFound, OpenArchUnavailable):
         return {}  # titles are cosmetic; the hit is still valid without one
-    return {d["sys_id"]: summarize(d)["title"] for d in found.get("documents", [])}
+    return {d["sys_id"]: summarize(d) for d in found.get("documents", [])}
 
 
 async def _attach_titles(client: OpenArchClient, results: list[dict[str, Any]]) -> None:
     """Chunk hits only carry a document id."""
-    titles = await _lookup_titles(client, sorted({r["id"] for r in results if r.get("id") and not r.get("title")}))
+    found = await _lookup_documents(client, sorted({r["id"] for r in results if r.get("id") and not r.get("title")}))
     for result in results:
-        result["title"] = result.get("title") or titles.get(result["id"])
+        result["title"] = result.get("title") or found.get(result["id"], {}).get("title")
 
 
 ROOT_ID = "00000000-0000-0000-0000-000000000000"
 ENRICHED = "SysHasEmbeddings"
+INTERNAL_TYPE = "SysEmbeddings"
 FACETS = (("folder", "Folder", "sys_parentId"), ("type", "Type", "sys_primaryType"), ("enrichment", "Enrichment", "sys_mixinTypes"))
 
 
@@ -107,8 +108,7 @@ async def search_facets(body: FacetRequest, client: OpenArchClient = Depends(get
     """Counts of the caller's HXQL results by folder, type and enrichment, each with a refining condition."""
     try:
         raw = await asyncio.gather(*(client.terms_aggregation(body.query, prop) for _, _, prop in FACETS))
-        folder_ids = [b["key"] for b in raw[0] if b["key"] != ROOT_ID]
-        titles = await _lookup_titles(client, folder_ids)
+        parents = await _lookup_documents(client, [b["key"] for b in raw[0] if b["key"] != ROOT_ID])
     except OpenArchForbidden:
         raise HTTPException(status_code=403, detail="Not permitted") from None
     except OpenArchUnavailable:
@@ -116,13 +116,16 @@ async def search_facets(body: FacetRequest, client: OpenArchClient = Depends(get
 
     def folder(bucket: dict[str, Any]) -> dict[str, Any]:
         key = bucket["key"]
-        label = "Library root" if key == ROOT_ID else titles.get(key) or key
+        label = "Library root" if key == ROOT_ID else parents[key]["title"] or key
         return {"label": label, "count": bucket["docCount"], "condition": f"sys_parentId = '{key}'"}
 
     shaped = {
-        "folder": [folder(b) for b in raw[0]],
+        # A file is the parent of its embeddings, so only real folders (and the root) are offered.
+        "folder": [folder(b) for b in raw[0] if b["key"] == ROOT_ID or parents.get(b["key"], {}).get("isFolderish")],
         "type": [
-            {"label": b["key"], "count": b["docCount"], "condition": f"sys_primaryType = '{b['key']}'"} for b in raw[1]
+            {"label": b["key"], "count": b["docCount"], "condition": f"sys_primaryType = '{b['key']}'"}
+            for b in raw[1]
+            if b["key"] != INTERNAL_TYPE
         ],
         "enrichment": [
             {"label": "AI-ready (enriched)", "count": b["docCount"], "condition": f"sys_mixinTypes = '{ENRICHED}'"}

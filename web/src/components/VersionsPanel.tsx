@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { History } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ApiError, listVersions, restoreVersion, saveVersion } from "../api";
 import { useSession } from "../session";
 import type { DocVersion } from "../types";
@@ -16,6 +17,7 @@ export function VersionsPanel({ docId, onRestored }: { docId: string; onRestored
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<DocVersion | null>(null);
+  const [reindexing, setReindexing] = useState(false);
 
   const load = useCallback(() => {
     listVersions(docId)
@@ -30,6 +32,7 @@ export function VersionsPanel({ docId, onRestored }: { docId: string; onRestored
   async function run(action: () => Promise<unknown>, failure: string) {
     setBusy(true);
     setError(null);
+    setReindexing(false);
     try {
       await action();
     } catch (err) {
@@ -48,8 +51,9 @@ export function VersionsPanel({ docId, onRestored }: { docId: string; onRestored
   const restore = () =>
     run(async () => {
       if (!pending) return;
-      await restoreVersion(docId, pending.id);
+      const { jobId } = await restoreVersion(docId, pending.id);
       setPending(null);
+      setReindexing(Boolean(jobId));
       onRestored();
     }, "Could not restore this version.");
 
@@ -67,6 +71,11 @@ export function VersionsPanel({ docId, onRestored }: { docId: string; onRestored
       {error && (
         <p className="form-error" role="alert">
           {error}
+        </p>
+      )}
+      {reindexing && (
+        <p className="muted" role="status">
+          Restored. Re-indexing for search — follow it in <Link to="/activity">Activity</Link>.
         </p>
       )}
       {versions && versions.length === 0 && !error && (

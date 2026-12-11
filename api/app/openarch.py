@@ -131,7 +131,11 @@ class OpenArchClient:
     async def checkin(self, doc_id: str, *, minor: bool = False) -> dict[str, Any]:
         """Save the current state as a new version; returns the version document."""
         params = {"minor": str(minor).lower(), "userChange": "true"}
-        response = await self._request("POST", f"/api/documents/{doc_id}/checkin", params=params)
+        try:
+            response = await self._request("POST", f"/api/documents/{doc_id}/checkin", params=params)
+        except OpenArchConflict:
+            # OpenArch answers 409 "Already checked in" when nothing changed since the last version.
+            raise OpenArchRejected("Nothing has changed since the last saved version.") from None
         if response.status_code != 200:
             raise self._rejection(response)
         return response.json()
@@ -244,7 +248,7 @@ class OpenArchClient:
 
     async def list_embedded_doc_ids(self, scope: str | None = None, *, limit: int = 500) -> list[str]:
         """Ids of documents that hold embeddings — ACL-filtered, optionally within a subtree."""
-        query = "SELECT * FROM SysContent WHERE sys_mixinTypes = 'SysHasEmbeddings'"
+        query = "SELECT * FROM SysContent WHERE sys_mixinTypes = 'SysHasEmbeddings' AND sysver_isVersion IS NULL"
         if scope:
             safe = re.sub(r"[^A-Za-z0-9-]", "", scope)
             query += f" AND sys_ancestorIds = '{safe}'"

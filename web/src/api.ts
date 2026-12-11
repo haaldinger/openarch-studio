@@ -254,16 +254,19 @@ export function saveVersion(id: string, minor = false): Promise<{ version: DocVe
   });
 }
 
-export function restoreVersion(id: string, versionId: string): Promise<{ ok: boolean }> {
+export function restoreVersion(
+  id: string,
+  versionId: string,
+): Promise<{ ok: boolean; jobId: string | null }> {
   return apiFetch(
     `/api/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
     { method: "POST" },
   );
 }
 
-/** All files the caller can read, for the inline document finder. */
+/** All files the caller can read, for the inline document finder (saved versions are not separate files). */
 export async function listFiles(): Promise<{ id: string; title: string | null }[]> {
-  const r = await search("hxql", "SELECT * FROM SysFile ORDER BY sys_title", 200);
+  const r = await search("hxql", "SELECT * FROM SysFile WHERE sysver_isVersion IS NULL ORDER BY sys_title", 200);
   return r.results
     .filter((x) => Boolean(x.id))
     .map((x) => ({ id: x.id as string, title: x.title ?? null }));

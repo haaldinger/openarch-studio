@@ -40,6 +40,8 @@ Retrying or re-enriching a document replaces its embeddings rather than adding a
 | Permission-aware retrieval (runs as the caller) | RAG orchestration & streaming cited chat |
 | OpenSearch indexing | Citations & retrieval trace |
 | REST / OpenAPI contract | Same-origin, memory-only session gateway |
+| Terms aggregation (`/api/query/termsAggregation`) | Click-to-refine facets on HXQL results |
+| Check-in, restore and copy | Version history tab, Copy action; restore re-indexes the document for search |
 
 The in-app **Capability map** (`/capabilities`) is the live version of this table. Studio never
 labels Docling/Tika extraction, embedding, model inference, or chat as native OpenArch features.

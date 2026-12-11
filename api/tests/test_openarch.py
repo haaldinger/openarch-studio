@@ -36,6 +36,17 @@ async def test_list_embedding_child_ids_sanitizes_the_document_id() -> None:
 
 
 @respx.mock
+async def test_embedded_document_listing_excludes_saved_versions() -> None:
+    route = respx.post("http://openarch.test/api/query").mock(
+        return_value=httpx.Response(200, json={"documents": [{"sys_id": "d1"}]})
+    )
+    assert await make_client().list_embedded_doc_ids("f1") == ["d1"]
+    query = json.loads(route.calls.last.request.read())["query"]
+    # A saved version is a copy of the document and carries the same mixin.
+    assert "sysver_isVersion IS NULL" in query and "sys_ancestorIds = 'f1'" in query
+
+
+@respx.mock
 async def test_authenticate_returns_username_on_200() -> None:
     respx.get(ROOT).mock(return_value=httpx.Response(200, json={"sys_id": "root"}))
     assert await make_client().authenticate() == "admin"

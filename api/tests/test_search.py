@@ -330,13 +330,22 @@ def test_facets_count_results_by_folder_type_and_enrichment(client: TestClient) 
         body = json.loads(request.read())
         assert body["query"] == {"query": "SELECT * FROM SysFile ORDER BY sys_title"}
         return {
-            "sys_parentId": _buckets(("f1", 3), ("00000000-0000-0000-0000-000000000000", 1)),
-            "sys_primaryType": _buckets(("SysFile", 4)),
+            # "doc1" is a file (the parent of its embeddings), so it is not a folder to offer.
+            "sys_parentId": _buckets(("f1", 3), ("doc1", 4), ("00000000-0000-0000-0000-000000000000", 1)),
+            "sys_primaryType": _buckets(("SysFile", 4), ("SysEmbeddings", 4)),
             "sys_mixinTypes": _buckets(("SysFilish", 4), ("SysHasEmbeddings", 3)),
         }[body["termsAggregationProperty"]]
 
     respx.post(AGGREGATE).mock(side_effect=aggregate)
-    respx.post(QUERY).mock(return_value=httpx.Response(200, json={"documents": [{"sys_id": "f1", "sys_title": "Sales"}]}))
+    respx.post(QUERY).mock(
+        return_value=httpx.Response(
+            200,
+            json={"documents": [
+                {"sys_id": "f1", "sys_title": "Sales", "sys_isFolderish": True},
+                {"sys_id": "doc1", "sys_title": "q4-pricing.md", "sys_isFolderish": False},
+            ]},
+        )
+    )
 
     res = client.post("/api/search/facets", json={"query": "SELECT * FROM SysFile ORDER BY sys_title"})
 
@@ -344,6 +353,7 @@ def test_facets_count_results_by_folder_type_and_enrichment(client: TestClient) 
     facets = {f["id"]: f for f in res.json()["facets"]}
     assert [(b["label"], b["count"]) for b in facets["folder"]["buckets"]] == [("Sales", 3), ("Library root", 1)]
     assert facets["folder"]["buckets"][0]["condition"] == "sys_parentId = 'f1'"
+    # SysEmbeddings is Studio's internal child type, not something to browse by.
     assert [(b["label"], b["count"]) for b in facets["type"]["buckets"]] == [("SysFile", 4)]
     # Only the mixin that means something to a user is offered.
     assert [(b["label"], b["count"], b["condition"]) for b in facets["enrichment"]["buckets"]] == [

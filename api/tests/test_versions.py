@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import AsyncMock
 
 import httpx
 import respx
@@ -80,6 +81,7 @@ def test_saving_a_version_reports_openarch_rejections(client: TestClient) -> Non
 @respx.mock
 def test_restore_only_accepts_a_version_of_that_document(client: TestClient) -> None:
     _auth(client)
+    respx.get(f"{BASE}/documents/d1").mock(return_value=httpx.Response(200, json={"sys_id": "d1", "sys_mixinTypes": []}))
     respx.get(f"{BASE}/documents/other-v").mock(
         return_value=httpx.Response(200, json=_version("other-v", 1, 0, sys_ancestorIds=["root", "d9"]))
     )
@@ -88,7 +90,7 @@ def test_restore_only_accepts_a_version_of_that_document(client: TestClient) -> 
     respx.get(f"{BASE}/documents/v1").mock(return_value=httpx.Response(200, json=_version("v1", 1, 0)))
     restore = respx.post(f"{BASE}/documents/v1/restore").mock(return_value=httpx.Response(200, json={"sys_id": "d1"}))
     res = client.post("/api/documents/d1/versions/v1/restore")
-    assert res.status_code == 200 and res.json() == {"ok": True, "docId": "d1", "versionId": "v1"}
+    assert res.status_code == 200 and res.json() == {"ok": True, "docId": "d1", "versionId": "v1", "jobId": None}
     assert restore.called
 
 
@@ -112,3 +114,48 @@ def test_copy_keeps_the_visible_title_in_step_with_the_new_name(client: TestClie
 def test_copy_requires_a_target_folder(client: TestClient) -> None:
     _auth(client)
     assert client.post("/api/documents/d1/copy", json={}).status_code == 400
+
+
+@respx.mock
+def test_saving_twice_without_changes_explains_itself(client: TestClient) -> None:
+    _auth(client)
+    respx.get(f"{BASE}/documents/d1").mock(return_value=httpx.Response(200, json={"sys_id": "d1", "sys_mixinTypes": ["SysVersionable"]}))
+    respx.post(f"{BASE}/documents/d1/checkin").mock(return_value=httpx.Response(409, json={"message": "Already checked in"}))
+    res = client.post("/api/documents/d1/versions", json={})
+    assert res.status_code == 409 and "Nothing has changed" in res.json()["detail"]
+
+
+def _restore_setup(client: TestClient, mixins: list[str]) -> None:
+    _auth(client)
+    respx.get(f"{BASE}/documents/d1").mock(return_value=httpx.Response(200, json={"sys_id": "d1", "sys_mixinTypes": mixins}))
+    respx.get(f"{BASE}/documents/v1").mock(return_value=httpx.Response(200, json=_version("v1", 1, 0)))
+    respx.post(f"{BASE}/documents/v1/restore").mock(return_value=httpx.Response(200, json={"sys_id": "d1"}))
+    client.app.state.enrichment.run = AsyncMock()
+
+
+@respx.mock
+def test_restoring_an_enriched_document_queues_a_reindex(client: TestClient) -> None:
+    # A restore rolls the document back to a snapshot that predates its embeddings, so search loses it.
+    _restore_setup(client, ["SysHasEmbeddings"])
+
+    res = client.post("/api/documents/d1/versions/v1/restore")
+
+    assert res.status_code == 200
+    jobs = client.get("/api/jobs").json()["jobs"]
+    assert [j["id"] for j in jobs] == [res.json()["jobId"]]
+    client.app.state.enrichment.run.assert_awaited_once()
+
+
+@respx.mock
+def test_restoring_a_document_that_was_never_enriched_queues_nothing(client: TestClient) -> None:
+    _restore_setup(client, [])
+    assert client.post("/api/documents/d1/versions/v1/restore").json()["jobId"] is None
+    client.app.state.enrichment.run.assert_not_awaited()
+
+
+@respx.mock
+def test_restoring_in_baseline_mode_leaves_enrichment_off(client: TestClient) -> None:
+    _restore_setup(client, ["SysHasEmbeddings"])
+    client.app.state.baseline_mode = True
+    assert client.post("/api/documents/d1/versions/v1/restore").json()["jobId"] is None
+    client.app.state.enrichment.run.assert_not_awaited()

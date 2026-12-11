@@ -24,7 +24,7 @@ beforeEach(() => {
       payload = { version: versions[0] };
       status = 201;
     }
-    if (url.endsWith("/versions/v1/restore")) payload = { ok: true, docId: "d1", versionId: "v1" };
+    if (url.endsWith("/versions/v1/restore")) payload = { ok: true, docId: "d1", versionId: "v1", jobId: "j1" };
     if (url.endsWith("/api/documents/d1/copy")) {
       payload = { document: { id: "c1", title: "Policy copy" } };
       status = 201;
@@ -61,6 +61,7 @@ describe("Document versions", () => {
     await user.click(within(first).getByRole("button", { name: "Restore" }));
     await user.click(await screen.findByRole("button", { name: "Restore this version" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/versions/v1/restore"))).toBe(true));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Re-indexing for search/);
   });
 });
 

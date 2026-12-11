@@ -5,16 +5,18 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
-from .auth import get_openarch_client
+from .auth import current_credentials, get_openarch_client
 from .library import _translate
+from .models import Credentials
 from .openarch import OpenArchClient
 
 router = APIRouter(prefix="/api")
 
 VERSIONABLE = "SysVersionable"
+ENRICHED = "SysHasEmbeddings"
 
 
 class SaveVersion(BaseModel):
@@ -65,15 +67,29 @@ async def save_version(
 
 @router.post("/documents/{doc_id}/versions/{version_id}/restore")
 async def restore_version(
-    doc_id: str, version_id: str, client: OpenArchClient = Depends(get_openarch_client)
+    doc_id: str,
+    version_id: str,
+    request: Request,
+    background: BackgroundTasks,
+    client: OpenArchClient = Depends(get_openarch_client),
+    credentials: Credentials = Depends(current_credentials),
 ) -> dict[str, Any]:
+    service = None if getattr(request.app.state, "baseline_mode", False) else request.app.state.enrichment
     try:
         version = await client.get_document(version_id)
         if doc_id not in (version.get("sys_ancestorIds") or []):
             raise HTTPException(status_code=404, detail="Not a version of this document")
+        live = await client.get_document(doc_id)
         await client.restore_version(version_id)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
-    return {"ok": True, "docId": doc_id, "versionId": version_id}
+
+    job_id = None
+    if service is not None and ENRICHED in (live.get("sys_mixinTypes") or []):
+        # The snapshot predates the document's embeddings, so restoring drops it from vector search.
+        job = service.store.create(doc_id, str(live.get("sys_name") or live.get("sys_title") or doc_id), credentials.username)
+        background.add_task(service.run, job, credentials)
+        job_id = job.id
+    return {"ok": True, "docId": doc_id, "versionId": version_id, "jobId": job_id}

@@ -5,6 +5,8 @@ what, and all three run as the signed-in user so OpenArch ACLs stay in force.
 
 from __future__ import annotations
 
+import asyncio
+import re
 import time
 from typing import Any
 
@@ -65,6 +67,73 @@ async def _rerank(
         return results[:limit], outcome.status
     ordered = [{**results[i], "score": outcome.scores[i]} for i in outcome.order]
     return ordered[:limit], outcome.status
+
+
+def _quote_ids(ids: list[str]) -> str:
+    return ",".join(f"'{re.sub(r'[^A-Za-z0-9-]', '', doc_id)}'" for doc_id in ids)
+
+
+async def _lookup_titles(client: OpenArchClient, ids: list[str]) -> dict[str, str | None]:
+    """Titles for document ids in one ACL-checked query; empty if OpenArch can't answer."""
+    if not ids:
+        return {}
+    try:
+        found = await client.query(
+            {"query": f"SELECT * FROM SysContent WHERE sys_id IN ({_quote_ids(ids)})", "limit": len(ids)}
+        )
+    except (OpenArchForbidden, OpenArchNotFound, OpenArchUnavailable):
+        return {}  # titles are cosmetic; the hit is still valid without one
+    return {d["sys_id"]: summarize(d)["title"] for d in found.get("documents", [])}
+
+
+async def _attach_titles(client: OpenArchClient, results: list[dict[str, Any]]) -> None:
+    """Chunk hits only carry a document id."""
+    titles = await _lookup_titles(client, sorted({r["id"] for r in results if r.get("id") and not r.get("title")}))
+    for result in results:
+        result["title"] = result.get("title") or titles.get(result["id"])
+
+
+ROOT_ID = "00000000-0000-0000-0000-000000000000"
+ENRICHED = "SysHasEmbeddings"
+FACETS = (("folder", "Folder", "sys_parentId"), ("type", "Type", "sys_primaryType"), ("enrichment", "Enrichment", "sys_mixinTypes"))
+
+
+class FacetRequest(BaseModel):
+    query: str
+
+
+@router.post("/search/facets")
+async def search_facets(body: FacetRequest, client: OpenArchClient = Depends(get_openarch_client)) -> dict[str, Any]:
+    """Counts of the caller's HXQL results by folder, type and enrichment, each with a refining condition."""
+    try:
+        raw = await asyncio.gather(*(client.terms_aggregation(body.query, prop) for _, _, prop in FACETS))
+        folder_ids = [b["key"] for b in raw[0] if b["key"] != ROOT_ID]
+        titles = await _lookup_titles(client, folder_ids)
+    except OpenArchForbidden:
+        raise HTTPException(status_code=403, detail="Not permitted") from None
+    except OpenArchUnavailable:
+        raise HTTPException(status_code=503, detail="OpenArch is unreachable") from None
+
+    def folder(bucket: dict[str, Any]) -> dict[str, Any]:
+        key = bucket["key"]
+        label = "Library root" if key == ROOT_ID else titles.get(key) or key
+        return {"label": label, "count": bucket["docCount"], "condition": f"sys_parentId = '{key}'"}
+
+    shaped = {
+        "folder": [folder(b) for b in raw[0]],
+        "type": [
+            {"label": b["key"], "count": b["docCount"], "condition": f"sys_primaryType = '{b['key']}'"} for b in raw[1]
+        ],
+        "enrichment": [
+            {"label": "AI-ready (enriched)", "count": b["docCount"], "condition": f"sys_mixinTypes = '{ENRICHED}'"}
+            for b in raw[2]
+            if b["key"] == ENRICHED
+        ],
+    }
+    facets = [
+        {"id": facet_id, "label": label, "buckets": shaped[facet_id]} for facet_id, label, _ in FACETS if shaped[facet_id]
+    ]
+    return {"facets": facets}
 
 
 @router.post("/search")
@@ -153,5 +222,7 @@ async def search(
     except OpenArchUnavailable:
         raise HTTPException(status_code=503, detail="OpenArch is unreachable") from None
 
+    if body.mode != "hxql":
+        await _attach_titles(client, results)
     provenance["tookMs"] = round((time.monotonic() - started) * 1000)
     return {"mode": body.mode, "results": results, "provenance": provenance}

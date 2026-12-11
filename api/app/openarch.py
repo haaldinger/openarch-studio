@@ -108,6 +108,14 @@ class OpenArchClient:
         response = await self._request("POST", "/api/query", json=payload)
         return response.json()
 
+    async def terms_aggregation(self, query: str, prop: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        """Bucket counts for ``prop`` over the caller-visible results of an HXQL query."""
+        payload = {"query": {"query": query}, "termsAggregationProperty": prop, "limit": limit}
+        response = await self._request("POST", "/api/query/termsAggregation", json=payload)
+        if response.status_code != 200:
+            return []
+        return response.json().get("aggregationsBuckets", [])
+
     async def browse_children(self, parent_id: str, *, limit: int = 100) -> dict[str, Any]:
         """List documents directly under a parent folder."""
         payload = {

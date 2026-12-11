@@ -48,6 +48,30 @@ def test_keyword_search_filters_chunks_by_term(client: TestClient) -> None:
 
 
 @respx.mock
+def test_search_hits_carry_document_titles(client: TestClient) -> None:
+    _auth(client)
+    respx.post(EMBED).mock(return_value=httpx.Response(200, json={"data": [{"embedding": [0.1]}]}))
+    query = respx.post(QUERY).mock(
+        return_value=httpx.Response(200, json={"documents": [{"sys_id": "d1", "sys_title": "Remote policy.md"}]})
+    )
+    respx.post(VECTOR_QUERY).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "embeddings": [
+                    {"sysembed_docId": "d1", "sysembed_text": "remote work", "sysembed_score": 0.7},
+                    {"sysembed_docId": "d1", "sysembed_text": "more remote work", "sysembed_score": 0.6},
+                ]
+            },
+        )
+    )
+    body = client.post("/api/search", json={"mode": "keyword", "query": "remote"}).json()
+    assert [r["title"] for r in body["results"]] == ["Remote policy.md", "Remote policy.md"]
+    sent = json.loads(query.calls.last.request.read())["query"]
+    assert sent.count("'d1'") == 1  # one lookup, deduplicated by document
+
+
+@respx.mock
 def test_keyword_search_limit_not_capped_without_reranker(client: TestClient) -> None:
     _auth(client)
     respx.post(EMBED).mock(return_value=httpx.Response(200, json={"data": [{"embedding": [0.1]}]}))
@@ -112,6 +136,7 @@ def test_semantic_search_is_one_repository_wide_vector_query(client: TestClient)
 def test_hybrid_search_sends_query_text_as_chunk_fts(client: TestClient) -> None:
     _auth(client)
     respx.post(EMBED).mock(return_value=httpx.Response(200, json={"data": [{"embedding": [0.1]}]}))
+    respx.post(QUERY).mock(return_value=httpx.Response(200, json={"documents": [{"sys_id": "d1"}]}))
     vector_route = respx.post(VECTOR_QUERY).mock(
         return_value=httpx.Response(
             200, json={"embeddings": [{"sysembed_docId": "d1", "sysembed_text": "INV-2209", "sysembed_score": 0.0328}]}
@@ -288,3 +313,47 @@ def test_semantic_search_excludes_unauthorized_results(client: TestClient) -> No
     respx.post(VECTOR_QUERY).mock(return_value=httpx.Response(200, json={"embeddings": []}))
     other = client.post("/api/search", json={"mode": "semantic", "query": "q"}).json()
     assert other["results"] == []
+
+
+AGGREGATE = "http://openarch.test/api/query/termsAggregation"
+
+
+def _buckets(*pairs: tuple[str, int]) -> httpx.Response:
+    return httpx.Response(200, json={"aggregationsBuckets": [{"key": k, "docCount": n} for k, n in pairs]})
+
+
+@respx.mock
+def test_facets_count_results_by_folder_type_and_enrichment(client: TestClient) -> None:
+    _auth(client)
+
+    def aggregate(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.read())
+        assert body["query"] == {"query": "SELECT * FROM SysFile ORDER BY sys_title"}
+        return {
+            "sys_parentId": _buckets(("f1", 3), ("00000000-0000-0000-0000-000000000000", 1)),
+            "sys_primaryType": _buckets(("SysFile", 4)),
+            "sys_mixinTypes": _buckets(("SysFilish", 4), ("SysHasEmbeddings", 3)),
+        }[body["termsAggregationProperty"]]
+
+    respx.post(AGGREGATE).mock(side_effect=aggregate)
+    respx.post(QUERY).mock(return_value=httpx.Response(200, json={"documents": [{"sys_id": "f1", "sys_title": "Sales"}]}))
+
+    res = client.post("/api/search/facets", json={"query": "SELECT * FROM SysFile ORDER BY sys_title"})
+
+    assert res.status_code == 200
+    facets = {f["id"]: f for f in res.json()["facets"]}
+    assert [(b["label"], b["count"]) for b in facets["folder"]["buckets"]] == [("Sales", 3), ("Library root", 1)]
+    assert facets["folder"]["buckets"][0]["condition"] == "sys_parentId = 'f1'"
+    assert [(b["label"], b["count"]) for b in facets["type"]["buckets"]] == [("SysFile", 4)]
+    # Only the mixin that means something to a user is offered.
+    assert [(b["label"], b["count"], b["condition"]) for b in facets["enrichment"]["buckets"]] == [
+        ("AI-ready (enriched)", 3, "sys_mixinTypes = 'SysHasEmbeddings'")
+    ]
+
+
+@respx.mock
+def test_facets_for_an_invalid_query_are_empty_not_an_error(client: TestClient) -> None:
+    _auth(client)
+    respx.post(AGGREGATE).mock(return_value=httpx.Response(400, json={"message": "bad"}))
+    res = client.post("/api/search/facets", json={"query": "SELEC nonsense"})
+    assert res.status_code == 200 and res.json() == {"facets": []}

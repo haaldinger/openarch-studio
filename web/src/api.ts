@@ -12,6 +12,7 @@ import type {
   Principal,
   RuleInput,
   Persona,
+  Facet,
   SearchMode,
   SearchResponse,
   SessionInfo,
@@ -293,6 +294,15 @@ export function search(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode, query, limit, scope }),
   });
+}
+
+export async function searchFacets(query: string): Promise<Facet[]> {
+  const r = await apiFetch<{ facets: Facet[] }>("/api/search/facets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query }),
+  });
+  return r.facets;
 }
 
 export interface ChatHandlers {

@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { PageIntro } from "../components/PageIntro";
 import { ScopeBanner } from "../components/ScopeBanner";
-import { ApiError, search } from "../api";
+import { ApiError, search, searchFacets } from "../api";
+import { refineQuery } from "../hxql";
 import { useScope } from "../scope";
 import { useSession } from "../session";
-import type { SearchMode, SearchResponse } from "../types";
+import type { Facet, SearchMode, SearchResponse } from "../types";
 
 const MODES: { id: SearchMode; label: string; hint: string }[] = [
   { id: "keyword", label: "Keyword", hint: "Title match via OpenArch query" },
@@ -50,22 +51,28 @@ export function SearchPage() {
   const [mode, setMode] = useState<SearchMode>("keyword");
   const [query, setQuery] = useState("");
   const [response, setResponse] = useState<SearchResponse | null>(null);
+  const [facets, setFacets] = useState<Facet[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Results belong to the identity that ran them.
   useEffect(() => {
     setResponse(null);
+    setFacets([]);
     setError(null);
   }, [generation]);
 
-  async function run(event: FormEvent) {
-    event.preventDefault();
-    if (!query.trim()) return;
+  async function execute(q: string) {
+    if (!q.trim()) return;
     setBusy(true);
     setError(null);
+    setFacets([]);
     try {
-      setResponse(await search(mode, query, 10, scope?.id));
+      setResponse(await search(mode, q, 10, scope?.id));
+      if (mode === "hxql") {
+        // Facets are an extra; the results stand without them.
+        searchFacets(q).then(setFacets).catch(() => setFacets([]));
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.message && err.message !== "Forbidden" && err.message !== "Bad Request") {
@@ -82,6 +89,17 @@ export function SearchPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function run(event: FormEvent) {
+    event.preventDefault();
+    void execute(query);
+  }
+
+  function refine(condition: string) {
+    const refined = refineQuery(query, condition);
+    setQuery(refined);
+    void execute(refined);
   }
 
   return (
@@ -149,6 +167,27 @@ export function SearchPage() {
         <p className="form-error" role="alert">
           {error}
         </p>
+      )}
+
+      {response && facets.length > 0 && (
+        <div className="facets" aria-label="Refine results">
+          {facets.map((facet) => (
+            <div className="facet" key={facet.id}>
+              <span className="facet-label">{facet.label}</span>
+              {facet.buckets.map((bucket) => (
+                <button
+                  key={bucket.condition}
+                  type="button"
+                  className="facet-chip"
+                  disabled={busy}
+                  onClick={() => refine(bucket.condition)}
+                >
+                  {bucket.label} <span className="facet-count">{bucket.count}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
       )}
 
       {response && (

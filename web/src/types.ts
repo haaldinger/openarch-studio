@@ -112,6 +112,18 @@ export interface SearchResponse {
   provenance: SearchProvenance;
 }
 
+export interface FacetBucket {
+  label: string;
+  count: number;
+  condition: string;
+}
+
+export interface Facet {
+  id: string;
+  label: string;
+  buckets: FacetBucket[];
+}
+
 export interface Citation {
   docId: string;
   title?: string;

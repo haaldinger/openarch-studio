@@ -576,6 +576,55 @@ code {
   background: var(--studio-bg);
   border-color: var(--studio);
 }
+/* ── Result facets ───────────────────────────────────────────────── */
+.facets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.facet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.facet-label {
+  min-width: 84px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.facet-chip {
+  border: 1px solid var(--line-strong);
+  background: var(--paper, #fff);
+  color: var(--studio);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.facet-chip:hover:not(:disabled) {
+  background: var(--studio-bg);
+  border-color: var(--studio);
+}
+.facet-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.facet-count {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
 .hxql-note {
   margin: 10px 0 0;
   font-size: 0.8rem;

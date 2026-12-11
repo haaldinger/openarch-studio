@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
-import { FileText, Search, FolderInput } from "lucide-react";
+import { FileText, Search, FolderInput, Copy } from "lucide-react";
 import { PageIntro } from "../components/PageIntro";
 import { Modal } from "../components/Modal";
 import { PermissionsPanel } from "../components/PermissionsPanel";
+import { VersionsPanel } from "../components/VersionsPanel";
 import { useSession } from "../session";
 import {
   ApiError,
@@ -14,12 +15,13 @@ import {
   getDocumentEmbeddingsRaw,
   deleteDocument,
   moveDocument,
+  copyDocument,
   listFiles,
   listFolders,
 } from "../api";
 import type { DocumentDetail, EmbeddingChunk } from "../types";
 
-type Tab = "metadata" | "permissions" | "content" | "embeddings" | "raw";
+type Tab = "metadata" | "permissions" | "content" | "embeddings" | "versions" | "raw";
 
 const ROOT_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -52,6 +54,10 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
   const [moveTarget, setMoveTarget] = useState(ROOT_ID);
   const [moving, setMoving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyTarget, setCopyTarget] = useState(ROOT_ID);
+  const [copyName, setCopyName] = useState("");
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     if (!docId) return;
@@ -116,6 +122,27 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
       navigate("/documents");
     } catch {
       setError("Could not delete the document.");
+    }
+  }
+
+  function openCopy() {
+    setCopyName(`Copy of ${title}`);
+    setCopyTarget(ROOT_ID);
+    setCopyOpen(true);
+  }
+
+  async function handleCopy() {
+    if (!docId || !copyName.trim()) return;
+    setCopying(true);
+    try {
+      const { document } = await copyDocument(docId, copyTarget || ROOT_ID, copyName.trim());
+      setCopyOpen(false);
+      loadFinder();
+      navigate(`/documents/${document.id}`);
+    } catch {
+      setError("Could not copy the document.");
+    } finally {
+      setCopying(false);
     }
   }
 
@@ -192,6 +219,9 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
               <div className="doc-main-head">
                 <h2 className="doc-main-title">{String(title)}</h2>
                 <div className="doc-actions">
+                  <button type="button" className="btn-ghost" onClick={openCopy}>
+                    <Copy size={15} /> Copy
+                  </button>
                   <button type="button" className="btn-ghost" onClick={() => setMoveOpen(true)}>
                     <FolderInput size={15} /> Move
                   </button>
@@ -202,7 +232,7 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
               </div>
 
               <div className="tabs" role="tablist">
-        {(["metadata", "permissions", "content", "embeddings", "raw"] as Tab[]).map((t) => (
+        {(["metadata", "permissions", "content", "embeddings", "versions", "raw"] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
@@ -319,6 +349,13 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
         </div>
       )}
 
+      {tab === "versions" && docId && (
+        <VersionsPanel
+          docId={docId}
+          onRestored={() => getDocument(docId).then(setDoc).catch(() => undefined)}
+        />
+      )}
+
       {doc && tab === "raw" && (
         <div className="kv-panel">
           <p className="panel-attr">The exact OpenArch DocumentDTO.</p>
@@ -329,6 +366,57 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
           )}
         </section>
       </div>
+
+      <Modal
+        open={copyOpen}
+        title="Copy document"
+        onClose={() => setCopyOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setCopyOpen(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => void handleCopy()}
+              disabled={copying || !copyName.trim()}
+            >
+              {copying ? "Copying…" : "Copy here"}
+            </button>
+          </>
+        }
+      >
+        <label className="modal-label" htmlFor="copy-name">
+          Name of the copy
+        </label>
+        <input
+          id="copy-name"
+          className="modal-input"
+          value={copyName}
+          onChange={(e) => setCopyName(e.target.value)}
+        />
+        <label className="modal-label" htmlFor="copy-target">
+          Destination folder
+        </label>
+        <select
+          id="copy-target"
+          className="modal-input"
+          value={copyTarget}
+          onChange={(e) => setCopyTarget(e.target.value)}
+        >
+          <option value={ROOT_ID}>Library (root)</option>
+          {folders.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.title ?? f.id}
+            </option>
+          ))}
+        </select>
+        <p className="modal-hint">
+          Uses OpenArch's native <code>copy</code> — the embeddings come along, so the copy is searchable
+          straight away.
+        </p>
+      </Modal>
 
       <Modal
         open={moveOpen}

@@ -112,6 +112,14 @@ export interface SearchResponse {
   provenance: SearchProvenance;
 }
 
+export interface DocVersion {
+  id: string;
+  label: string;
+  title: string | null;
+  created: string | null;
+  createdBy: string | null;
+}
+
 export interface FacetBucket {
   label: string;
   count: number;

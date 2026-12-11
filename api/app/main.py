@@ -22,6 +22,7 @@ from .library import router as library_router
 from .rerank import Reranker
 from .routes import router
 from .search import router as search_router
+from .versions import router as versions_router
 from .chat import router as chat_router
 from .capabilities import router as capabilities_router
 from .graphapi import router as graph_router
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.reranker = Reranker(settings)
     app.include_router(router)
     app.include_router(library_router)
+    app.include_router(versions_router)
     app.include_router(access_router)
     app.include_router(demo_setup_router)
     app.include_router(capabilities_router)

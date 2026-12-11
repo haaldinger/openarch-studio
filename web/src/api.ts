@@ -12,6 +12,7 @@ import type {
   Principal,
   RuleInput,
   Persona,
+  DocVersion,
   Facet,
   SearchMode,
   SearchResponse,
@@ -226,6 +227,38 @@ export function moveDocument(id: string, targetParentId: string): Promise<{ ok: 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ targetParentId }),
   });
+}
+
+export function copyDocument(
+  id: string,
+  targetParentId: string,
+  name: string,
+): Promise<{ document: { id: string; title: string | null } }> {
+  return apiFetch(`/api/documents/${encodeURIComponent(id)}/copy`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ targetParentId, name }),
+  });
+}
+
+export async function listVersions(id: string): Promise<DocVersion[]> {
+  const r = await apiFetch<{ versions: DocVersion[] }>(`/api/documents/${encodeURIComponent(id)}/versions`);
+  return r.versions;
+}
+
+export function saveVersion(id: string, minor = false): Promise<{ version: DocVersion }> {
+  return apiFetch(`/api/documents/${encodeURIComponent(id)}/versions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ minor }),
+  });
+}
+
+export function restoreVersion(id: string, versionId: string): Promise<{ ok: boolean }> {
+  return apiFetch(
+    `/api/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: "POST" },
+  );
 }
 
 /** All files the caller can read, for the inline document finder. */

@@ -39,6 +39,10 @@ class OpenArchConflict(OpenArchError):
     """The document changed concurrently (HTTP 409)."""
 
 
+class OpenArchRejected(OpenArchError):
+    """OpenArch understood the request and refused it (a 4xx other than 401/403/404/409)."""
+
+
 class OpenArchUnavailable(OpenArchError):
     """OpenArch could not be reached, or returned a server error."""
 
@@ -115,6 +119,34 @@ class OpenArchClient:
         if response.status_code != 200:
             return []
         return response.json().get("aggregationsBuckets", [])
+
+    @staticmethod
+    def _rejection(response: httpx.Response) -> OpenArchRejected:
+        try:
+            message = response.json().get("message")
+        except ValueError:
+            message = None
+        return OpenArchRejected(message or f"OpenArch refused the request (HTTP {response.status_code})")
+
+    async def checkin(self, doc_id: str, *, minor: bool = False) -> dict[str, Any]:
+        """Save the current state as a new version; returns the version document."""
+        params = {"minor": str(minor).lower(), "userChange": "true"}
+        response = await self._request("POST", f"/api/documents/{doc_id}/checkin", params=params)
+        if response.status_code != 200:
+            raise self._rejection(response)
+        return response.json()
+
+    async def restore_version(self, version_id: str) -> None:
+        response = await self._request("POST", f"/api/documents/{version_id}/restore", params={"userChange": "true"})
+        if response.status_code != 200:
+            raise self._rejection(response)
+
+    async def copy_document(self, doc_id: str, target_parent_id: str, name: str | None = None) -> dict[str, Any]:
+        payload = {"targetParentId": target_parent_id, **({"name": name} if name else {})}
+        response = await self._request("POST", f"/api/documents/{doc_id}/copy", json=payload)
+        if response.status_code != 200:
+            raise self._rejection(response)
+        return response.json()
 
     async def browse_children(self, parent_id: str, *, limit: int = 100) -> dict[str, Any]:
         """List documents directly under a parent folder."""

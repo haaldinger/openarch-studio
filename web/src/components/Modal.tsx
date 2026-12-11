@@ -18,6 +18,9 @@ interface ModalProps {
 /** Accessible, themed dialog: overlay, Esc/overlay-click to close, focus on open. */
 export function Modal({ open, title, onClose, children, footer, initialFocusRef }: ModalProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  // Callers often pass an inline onClose; depending on it would refocus the dialog on every render.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -35,13 +38,13 @@ export function Modal({ open, title, onClose, children, footer, initialFocusRef 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     const focusTarget = initialFocusRef?.current ?? cardRef.current;
     focusTarget?.focus();
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose, initialFocusRef]);
+  }, [open, initialFocusRef]);
 
   if (!open) return null;
 

@@ -576,6 +576,39 @@ code {
   background: var(--studio-bg);
   border-color: var(--studio);
 }
+/* ── Document versions ───────────────────────────────────────────── */
+.versions-head {
+  margin: 14px 0 12px;
+}
+.versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.version-row:last-child {
+  border-bottom: none;
+}
+.version-label {
+  min-width: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.version-meta {
+  flex: 1;
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+}
+
 /* ── Result facets ───────────────────────────────────────────────── */
 .facets {
   display: flex;

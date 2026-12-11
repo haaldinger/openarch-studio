@@ -33,6 +33,7 @@ from .openarch import (
     OpenArchClient,
     OpenArchForbidden,
     OpenArchNotFound,
+    OpenArchRejected,
     OpenArchUnavailable,
 )
 
@@ -122,6 +123,8 @@ def _translate(exc: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail="Not found")
     if isinstance(exc, OpenArchUnavailable):
         return HTTPException(status_code=503, detail="OpenArch is unreachable")
+    if isinstance(exc, OpenArchRejected):
+        return HTTPException(status_code=409, detail=str(exc))
     return HTTPException(status_code=502, detail="OpenArch error")
 
 
@@ -294,6 +297,28 @@ async def move_document(
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
     return {"ok": True, "docId": doc_id, "targetParentId": target}
+
+
+@router.post("/documents/{doc_id}/copy", status_code=status.HTTP_201_CREATED)
+async def copy_document(
+    doc_id: str,
+    body: dict[str, Any],
+    client: OpenArchClient = Depends(get_openarch_client),
+) -> dict[str, Any]:
+    """Copy a document, including its embeddings, into another folder (native OpenArch copy)."""
+    target = str(body.get("targetParentId") or "").strip()
+    name = str(body.get("name") or "").strip() or None
+    if not target:
+        raise HTTPException(status_code=400, detail="targetParentId is required")
+    try:
+        copied = await client.copy_document(doc_id, target, name)
+        if name:
+            # OpenArch's copy renames sys_name only; keep the visible title in step.
+            await client.update_document(copied["sys_id"], {"sys_title": name})
+            copied = {**copied, "sys_title": name}
+    except Exception as exc:  # noqa: BLE001
+        raise _translate(exc) from exc
+    return {"document": summarize(copied)}
 
 
 @router.post("/documents", status_code=status.HTTP_201_CREATED)

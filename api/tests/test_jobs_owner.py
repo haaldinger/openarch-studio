@@ -24,6 +24,7 @@ def _basic(username: str, password: str = "password") -> str:
 
 
 def _mock_user(username: str) -> None:
+    respx.get(f"{OA}/api/query/waitForFullTextSearchIndexing").mock(return_value=httpx.Response(200, json={"indexing": "done"}))
     respx.get(ROOT, headers={"Authorization": _basic(username)}).mock(
         return_value=httpx.Response(200, json={"sys_id": "root"})
     )

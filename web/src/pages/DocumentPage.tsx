@@ -351,6 +351,7 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
 
       {tab === "versions" && docId && (
         <VersionsPanel
+          key={docId}
           docId={docId}
           onRestored={() => getDocument(docId).then(setDoc).catch(() => undefined)}
         />

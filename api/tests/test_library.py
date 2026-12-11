@@ -14,8 +14,13 @@ ROOT = f"http://openarch.test/api/documents/{ROOT_ID}"
 QUERY = "http://openarch.test/api/query"
 
 
+INDEXED = "http://openarch.test/api/query/waitForFullTextSearchIndexing"
+
+
 def _authenticate(client: TestClient) -> None:
     respx.get(ROOT).mock(return_value=httpx.Response(200, json={"sys_id": "root"}))
+    # Mutations wait for OpenArch's index before answering, so the next listing already shows them.
+    respx.get(INDEXED).mock(return_value=httpx.Response(200, json={"indexing": "done"}))
     assert client.post("/api/session", json={"username": "admin", "password": "p"}).status_code == 200
 
 
@@ -156,6 +161,9 @@ def test_upload_sends_bytes_then_creates_sysfile_with_blob(client: TestClient) -
     assert response.json()["sys_id"] == "doc1"
     assert upload.called and create.called and fetch.called
     assert not attach.called
+    # The document must be searchable before the UI refreshes its list.
+    order = [c.request.url.path for c in respx.calls]
+    assert order.index("/api/query/waitForFullTextSearchIndexing") > order.index(f"/api/documents/{ROOT_ID}")
     posts = [c.request.url.path for c in respx.calls if c.request.method == "POST"]
     assert posts == ["/api/upload", f"/api/documents/{ROOT_ID}"]
     assert json.loads(create.calls.last.request.read()) == {

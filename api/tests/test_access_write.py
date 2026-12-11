@@ -18,6 +18,7 @@ PDF = {"file": ("a.pdf", b"%PDF-1.4 data", "application/pdf")}
 
 def _sign_in(client: TestClient) -> None:
     respx.get(ROOT).mock(return_value=httpx.Response(200, json={"sys_id": "root"}))
+    respx.get(f"{OA}/api/query/waitForFullTextSearchIndexing").mock(return_value=httpx.Response(200, json={"indexing": "done"}))
     assert client.post("/api/session", json={"username": "admin", "password": "p"}).status_code == 200
 
 

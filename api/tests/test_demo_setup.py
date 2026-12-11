@@ -57,6 +57,7 @@ class FakeOpenArch:
     def install(self) -> None:
         respx.get(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._get)
         respx.post(f"{OA}/api/query").mock(side_effect=self._query)
+        respx.get(f"{OA}/api/query/waitForFullTextSearchIndexing").mock(return_value=httpx.Response(200, json={"indexing": "done"}))
         respx.post(f"{OA}/api/upload").mock(side_effect=self._upload)
         respx.post(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._create)
         respx.delete(re.compile(rf"{OA}/api/documents/[^/]+$")).mock(side_effect=self._delete)

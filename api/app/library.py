@@ -161,6 +161,7 @@ async def delete_document(
     """Delete from OpenArch and evict from the graph; retrieval excludes it automatically."""
     try:
         await client.delete_document(doc_id)
+        await client.wait_for_indexing()
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
     request.app.state.graph.store.remove(doc_id)
@@ -277,7 +278,9 @@ async def create_folder(
         validate_rules(body.access, datetime.now(timezone.utc))
         payload["sys_acl"] = to_sys_acl(body.access)
     try:
-        return await client.create_document(parentId, payload)
+        created = await client.create_document(parentId, payload)
+        await client.wait_for_indexing()
+        return created
     except Exception as exc:  # noqa: BLE001
         raise _create_error(exc, body.access is not None) from exc
 
@@ -294,6 +297,7 @@ async def move_document(
         raise HTTPException(status_code=400, detail="targetParentId is required")
     try:
         await client.move_document(doc_id, target)
+        await client.wait_for_indexing()
     except Exception as exc:  # noqa: BLE001
         raise _translate(exc) from exc
     return {"ok": True, "docId": doc_id, "targetParentId": target}
@@ -312,6 +316,7 @@ async def copy_document(
         raise HTTPException(status_code=400, detail="targetParentId is required")
     try:
         copied = await client.copy_document(doc_id, target, name)
+        await client.wait_for_indexing()
         if name:
             # OpenArch's copy renames sys_name only; keep the visible title in step.
             await client.update_document(copied["sys_id"], {"sys_title": name})
@@ -390,6 +395,7 @@ async def store_and_enrich(
     payload["sysfile_blob"] = {"uploadId": await client.upload_binary(filename, mime, content)}
     created = await client.create_document(parent_id, payload)
     doc_id = created["sys_id"]
+    await client.wait_for_indexing()
     document = await client.get_document(doc_id)
     if service is None:
         return document

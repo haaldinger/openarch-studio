@@ -101,6 +101,7 @@ def test_copy_keeps_the_visible_title_in_step_with_the_new_name(client: TestClie
         return_value=httpx.Response(200, json={"sys_id": "c1", "sys_title": "Policy", "sys_name": "Policy copy"})
     )
     rename = respx.put(f"{BASE}/documents/c1").mock(return_value=httpx.Response(200, json={"sys_id": "c1"}))
+    respx.get(INDEXED).mock(return_value=httpx.Response(200, json={"indexing": "done"}))
 
     res = client.post("/api/documents/d1/copy", json={"targetParentId": "f2", "name": "Policy copy"})
 

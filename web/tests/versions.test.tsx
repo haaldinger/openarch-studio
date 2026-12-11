@@ -81,3 +81,24 @@ describe("Copy document", () => {
     }));
   });
 });
+
+describe("Version notices belong to one document", () => {
+  it("clears the re-index notice when you move to another document", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/documents/d1"]}>
+        <Routes>
+          <Route path="/documents/:docId" element={<DocumentPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("tab", { name: "Versions" }));
+    await user.click(await screen.findByRole("button", { name: "Restore" }));
+    await user.click(await screen.findByRole("button", { name: "Restore this version" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Re-indexing/);
+
+    await user.click(screen.getByRole("button", { name: /Copy/ }));
+    await user.click(await screen.findByRole("button", { name: "Copy here" }));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  });
+});

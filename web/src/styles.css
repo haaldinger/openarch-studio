@@ -652,8 +652,8 @@ code {
 }
 .model-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 4px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 4px 22px;
   margin: 0;
   padding: 6px 14px 14px 58px;
   font-size: 0.82rem;
@@ -664,11 +664,17 @@ code {
   gap: 10px;
 }
 .model-fields dt {
+  min-width: 0;
   font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 .model-fields dd {
+  flex: none;
+  max-width: 48%;
   margin: 0;
   color: var(--ink-faint);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .admin-form {
   display: flex;

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { FileText, Search, FolderInput, Copy } from "lucide-react";
 import { PageIntro } from "../components/PageIntro";
@@ -284,17 +286,16 @@ export function DocumentPage({ baselineMode = false }: { baselineMode?: boolean 
         </div>
       )}
 
-      {tab === "content" && (
-        <div className="kv-panel">
-          <p className="panel-attr">
-            Binary streamed from <span className="tag native">OpenArch</span>.
-          </p>
+      {tab === "content" && docId && (
+        <section className="kv-panel" aria-label="Document content">
           <DocumentViewer
+            // A restore or new upload changes the binary; reload what is shown.
+            key={`${docId}-${String(doc?.sys_changeToken ?? "")}`}
             docId={docId}
             mime={(doc?.sysfile_blob as { mimeType?: string })?.mimeType}
             page={page}
           />
-        </div>
+        </section>
       )}
 
       {tab === "embeddings" && (
@@ -536,26 +537,107 @@ function VectorBars({ values }: { values: number[] }) {
 }
 
 /** Inline viewer: images render directly (TIFF converted server-side), PDFs in a frame. */
+// Above this, show the start of a text file rather than the whole thing.
+const MAX_TEXT = 200_000;
+
 function DocumentViewer({ docId, mime, page }: { docId: string; mime?: string; page?: number }) {
   const [failed, setFailed] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const [chunks, setChunks] = useState<string[] | null>(null);
+  const isText = mime === "text/markdown" || mime === "text/plain";
+  const isNative = mime?.startsWith("image/") || mime === "application/pdf" || mime === "text/html";
+
+  useEffect(() => {
+    if (isText) {
+      fetch(contentUrl(docId), { credentials: "include" })
+        .then((r) => (r.ok ? r.text() : Promise.reject()))
+        .then((body) => setText(body.slice(0, MAX_TEXT)))
+        .catch(() => setFailed(true));
+    } else if (!isNative) {
+      getDocumentEmbeddings(docId)
+        .then((r) => setChunks(r.embeddings.map((c) => c.text).filter(Boolean)))
+        .catch(() => setChunks([]));
+    }
+  }, [docId, isText, isNative]);
+
+  const source = (
+    <p className="panel-attr">
+      Binary streamed from <span className="tag native">OpenArch</span>.
+    </p>
+  );
+  const original = (
+    <a className="doc-original" href={contentUrl(docId)} target="_blank" rel="noreferrer">
+      Open original
+    </a>
+  );
 
   if (mime?.startsWith("image/") && !failed) {
     return (
-      <img
-        className="doc-image"
-        src={previewUrl(docId)}
-        alt="Document preview"
-        onError={() => setFailed(true)}
-      />
+      <>
+        {source}
+        <img className="doc-image" src={previewUrl(docId)} alt="Document preview" onError={() => setFailed(true)} />
+      </>
     );
   }
   if (mime === "application/pdf") {
     const src = page ? `${contentUrl(docId)}#page=${page}` : contentUrl(docId);
-    return <iframe className="doc-frame" src={src} title="Document preview" />;
+    return (
+      <>
+        {source}
+        <iframe className="doc-frame" src={src} title="Document preview" />
+      </>
+    );
+  }
+  if (mime === "text/html") {
+    // An empty sandbox: no scripts, forms or same-origin access for uploaded pages.
+    return (
+      <>
+        {source}
+        <iframe className="doc-frame doc-frame-html" src={contentUrl(docId)} sandbox="" title="Document preview" />
+        {original}
+      </>
+    );
+  }
+  if (isText && !failed) {
+    return (
+      <>
+        {source}
+        {text === null ? (
+          <p className="muted">Loading…</p>
+        ) : mime === "text/markdown" ? (
+          <div className="doc-text doc-markdown">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}
+            >
+              {text}
+            </ReactMarkdown>
+          </div>
+        ) : (
+          <pre className="doc-text doc-plain">{text}</pre>
+        )}
+        {original}
+      </>
+    );
   }
   return (
-    <a className="btn-primary btn-inline" href={contentUrl(docId)} target="_blank" rel="noreferrer">
-      Open document
-    </a>
+    <>
+      <p className="panel-attr">
+        Text <span className="tag studio">Studio</span> extracted from the{" "}
+        <span className="tag native">OpenArch</span> binary — your browser can't display this format.
+      </p>
+      {chunks === null ? (
+        <p className="muted">Loading…</p>
+      ) : chunks.length === 0 ? (
+        <p className="muted">No extracted text yet.</p>
+      ) : (
+        <div className="doc-text">
+          {chunks.map((chunk, index) => (
+            <p key={index}>{chunk}</p>
+          ))}
+        </div>
+      )}
+      {original}
+    </>
   );
 }

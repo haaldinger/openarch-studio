@@ -1643,6 +1643,53 @@ select.modal-input {
   border-radius: 8px;
   background: #fff;
 }
+.doc-text {
+  max-height: 640px;
+  overflow: auto;
+  padding: 18px 22px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  line-height: 1.55;
+}
+.doc-text p {
+  margin: 0 0 0.8em;
+}
+.doc-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  font: 0.86rem/1.55 ui-monospace, monospace;
+}
+.doc-markdown h1,
+.doc-markdown h2,
+.doc-markdown h3 {
+  margin: 1em 0 0.4em;
+  line-height: 1.25;
+}
+.doc-markdown h1:first-child {
+  margin-top: 0;
+}
+.doc-markdown table {
+  border-collapse: collapse;
+  margin: 0.6em 0 1em;
+}
+.doc-markdown th,
+.doc-markdown td {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.doc-markdown del {
+  color: #b42318;
+}
+.doc-frame-html {
+  background: #fff;
+}
+.doc-original {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
 .doc-frame {
   width: 100%;
   height: 72vh;
